@@ -33,6 +33,10 @@ option in detail. Every TypeScript example here is type-checked in CI.
 Only then does your handler run, with the verified proof on `c.get("dpop")`. Every failure is a
 401; the README lists the [codes](../README.md#error-responses).
 
+The client side, signing a proof with Web Crypto and answering a nonce challenge, is in
+[examples/quickstart.ts](../examples/quickstart.ts): a server and a client in one file that CI runs
+after every build.
+
 ## Stores
 
 A store keeps each `jti` until `max(iat + jtiTtl, iat + iatTolerance + 1s)`, the time after which
@@ -51,8 +55,9 @@ This fails closed on purpose: RFC 9449 §11.1 asks the server not to accept a `j
 evicting a live one would let anyone with their own key flood `maxSize` proofs and then replay a
 captured proof. The cost is availability: the same flood fills the store, and legitimate proofs get
 a 401 until entries expire (at most `max(jtiTtl, iatTolerance + 1s)`). A process-local cache cannot
-avoid both; in production, use Redis (with a `noeviction` policy), D1 or Durable Objects, which are bounded by storage rather than an entry count, and rate-limit
-proof submissions upstream.
+avoid both; in production, use Redis (with a `noeviction` policy), D1 or Durable Objects, which
+are bounded by storage rather than an entry count, and rate-limit proof submissions upstream
+([ADR-0009](adr/0009-memory-store-fails-closed.md)).
 
 ```ts
 import { memoryNonceStore } from "hono-dpop/stores/memory";

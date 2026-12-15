@@ -16,6 +16,7 @@ DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/r
 - `pnpm check:readme` — Type-check every ```ts example in README.md against src/ (globals and stand-ins in scripts/readme-env.d.ts; mark a fence `ts no-check` to skip) and check the README's Hono/Node ranges match package.json
 - `pnpm mutation` — mutator (mizchi/mutator, Vitest, type-checked mutants, needs Node 24+); CI breaks below 95%, the suite is at 100%. Accept only equivalent mutants (`mutator accept <key> --reason`, kept in mutator.accepted.json)
 - `pnpm test:compat` / `pnpm test:attw` / `pnpm test:dist` — after build: consumer types (tests/type-compat), published type resolution, and a real request through the CJS and ESM builds (tests/package)
+- `examples/quickstart.ts` — server + Web Crypto client in one file; type-checked by `check:readme`, run by `test:dist`
 - `pnpm bench` — vitest benchmarks (benchmarks/, Vitest 5 `bench` fixture)
 - `pnpm release` — Build + changeset publish
 
@@ -90,4 +91,5 @@ ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA. `none`, `H
 - [ADR-0006: htu comparison policy](./docs/adr/0006-htu-comparison-policy.md) — `strict` default, opt-in trailing-slash relaxation
 - [ADR-0007: input size limits](./docs/adr/0007-input-size-limits.md) — `maxProofSize` 8192 / `maxAccessTokenSize` 4096 defaults
 - [ADR-0008: RFC 9758 Ed25519 acceptance](./docs/adr/0008-rfc-9758-ed25519-acceptance.md) — accept `EdDSA` and `Ed25519` as equivalent
+- [ADR-0009: memory store fails closed](./docs/adr/0009-memory-store-fails-closed.md) — a full store refuses new proofs instead of evicting a live `jti`
 - [Threat model](./docs/security/threat-model.md) — what we defend, what's left to the caller

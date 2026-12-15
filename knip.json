@@ -1,5 +1,4 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"entry": ["tests/type-compat/*.ts"],
-	"ignore": ["examples/**"]
+	"entry": ["tests/type-compat/*.ts", "examples/*.ts"]
 }

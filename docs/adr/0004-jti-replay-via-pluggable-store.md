@@ -22,7 +22,7 @@ interface DPoPNonceStore {
 
 `check` is **atomic test-and-set**: returns `true` if the `jti` was not previously recorded (and now is), `false` if it was already present within its expiry window. Implementations must guarantee that exactly one concurrent caller observes `true` for the same `jti`. `purge` is for stores without native expiration; backends like Redis with TTL can no-op it.
 
-`expiresAt` is a Unix-millisecond absolute timestamp computed by the middleware from `iat` plus the configured `jtiTtl`. Pushing the timestamp through the interface — rather than passing a TTL — lets stateful stores set per-key expiry directly without recomputing the deadline.
+`expiresAt` is a Unix-millisecond wall-clock timestamp (`Date.now()` scale) computed by the middleware: `max(iat + jtiTtl, end of second iat + iatTolerance)`, measured on the `clock` option and shifted onto the wall clock (amended 2026-12-15, see ADR-0009 and the threat model). Pushing the timestamp through the interface — rather than passing a TTL — lets stateful stores set per-key expiry directly without recomputing the deadline.
 
 ## Consequences
 **Positive**

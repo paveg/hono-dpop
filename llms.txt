@@ -1,74 +1,93 @@
 # hono-dpop
 
-DPoP (Demonstrating Proof-of-Possession, RFC 9449) middleware for Hono.
+> DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) middleware for [Hono](https://hono.dev), resource-server side. It verifies the `DPoP` proof JWT on each request, rejects replays through a pluggable `jti` store (memory, Redis, Cloudflare KV / D1 / Durable Objects), and exposes the signing key's thumbprint so the handler can bind the access token. Web Crypto only, no runtime dependencies; Node.js >=22, Bun, Deno, Cloudflare Workers.
 
-## What it does
+The middleware checks the proof, not the access token. Verify the token yourself (JWT or introspection), then compare its `cnf.jkt` with `c.get("dpop").jkt` using `assertJktBinding` (throws a 401) or `verifyJktBinding` (boolean). Every failure is a 401 with an RFC 9457 `application/problem+json` body carrying a stable `code`, and an RFC 9449 `WWW-Authenticate: DPoP error="...", algs="..."` header.
 
-Verifies the `DPoP` proof JWT on incoming requests:
+## Docs
 
-1. Bound input size (`maxProofSize`, default 8192 bytes) before any decode
-2. Parse the `DPoP` header as a JWT
-3. Validate the JWT header (`typ=dpop+jwt`, `alg` is asymmetric, `jwk` present)
-4. Verify the signature using the embedded `jwk`
-5. Validate claims: `htm` matches request method, `htu` matches request URL, `iat` within tolerance
-6. (Optional) Validate the `nonce` claim against a `NonceProvider` (RFC 9449 §8)
-7. Check `jti` against the pluggable replay-cache store
-8. If `Authorization: DPoP <token>` present, verify `ath = base64url(SHA-256(token))`
-9. Expose the verified proof and JWK thumbprint on `c.get("dpop")`
+- [README](https://github.com/paveg/hono-dpop#readme): install, quick start, binding the token, store table, options table, error codes
+- [Guide](https://github.com/paveg/hono-dpop/blob/main/docs/guide.md): how a request is checked, every store and its options, writing your own store, server nonces, every option with an example
+- [Quickstart program](https://github.com/paveg/hono-dpop/blob/main/examples/quickstart.ts): a server and a Web Crypto client in one file (nonce challenge, success, replay); CI runs it
+- [Threat model](https://github.com/paveg/hono-dpop/blob/main/docs/security/threat-model.md): what the middleware defends against and what is left to the caller
+- [ADRs](https://github.com/paveg/hono-dpop/tree/main/docs/adr): no JOSE dependency, 401 for every failure, store and nonce interfaces, htu policy, size limits, Ed25519
 
-The middleware does NOT introspect the access token — that remains the caller's responsibility. Use `c.get("dpop").jkt` against the access token's `cnf.jkt` claim, e.g. via `assertJktBinding(claims, jkt)` / `verifyJktBinding(claims, jkt)`.
+## Source
 
-## Public API
+- [src/index.ts](https://github.com/paveg/hono-dpop/blob/main/src/index.ts): every public export
+- [src/types.ts](https://github.com/paveg/hono-dpop/blob/main/src/types.ts): `DPoPOptions`, `DPoPEnv`, `DPoPVerifiedProof`
+- [src/stores/types.ts](https://github.com/paveg/hono-dpop/blob/main/src/stores/types.ts): `DPoPNonceStore` (`check(jti, expiresAt)`, `purge()`) and `NonceProvider` (`issueNonce`, `isValid`)
+- [src/errors.ts](https://github.com/paveg/hono-dpop/blob/main/src/errors.ts): `DPoPErrors`, `DPoPProofError`, `problemResponse`
+
+## Example
 
 ```ts
-import { dpop, assertJktBinding, verifyJktBinding, DPoPErrors, problemResponse } from "hono-dpop";
-import { memoryNonceStore } from "hono-dpop/stores/memory";
-import { memoryNonceProvider } from "hono-dpop/stores/memory-nonce-provider";
-import type { DPoPEnv, DPoPOptions, DPoPVerifiedProof, ProblemDetail, NonceProvider, DPoPNonceStore } from "hono-dpop";
+import { Hono } from "hono";
+import { assertJktBinding, type DPoPEnv, dpop, memoryNonceProvider } from "hono-dpop";
+import { redisStore } from "hono-dpop/stores/redis";
 
-app.use("/api/*", dpop({
-  nonceStore: memoryNonceStore(),
-  iatTolerance: 60,                            // seconds
-  jtiTtl: 5 * 60_000,                          // ms
-  maxProofSize: 8192,                          // bytes; DoS shield
-  maxAccessTokenSize: 4096,                    // bytes; DoS shield
-  htuComparison: "strict",                     // or "trailing-slash-insensitive"
-  allowFutureIat: false,                       // when true, only past staleness rejected
-  clock: () => Date.now(),                     // injectable for tests / clock-skew compensation
-  nonceProvider: memoryNonceProvider({ rotateAfter: 5 * 60_000 }),
-  requireAccessToken: false,
-}));
+const app = new Hono<DPoPEnv>();
 
-app.get("/api/me", (c) => {
-  const proof = c.get("dpop"); // DPoPVerifiedProof | undefined
-  return c.json({ jkt: proof?.jkt });
+app.use(
+  "/api/*",
+  dpop({
+    nonceStore: redisStore({ client: redis }), // ioredis, node-redis or @upstash/redis as is
+    requireAccessToken: true,                  // 401 without Authorization: DPoP <token>
+    nonceProvider: memoryNonceProvider(),      // optional RFC 9449 §8 nonce challenge
+    getRequestUrl: (c) => `https://api.example.com${new URL(c.req.url).pathname}`, // behind a proxy
+  }),
+);
+
+app.get("/api/me", async (c) => {
+  const claims = await verifyAccessToken(c.req.header("Authorization")); // yours
+  assertJktBinding(claims, c.get("dpop")!.jkt);
+  return c.json({ ok: true });
 });
 ```
 
-## Errors
+`c.get("dpop")` is a `DPoPVerifiedProof`: `jkt` (RFC 7638 thumbprint), `jti`, `jwk`, `htm`, `htu` (query and fragment stripped), `iat`, `ath`, `raw`.
 
-All errors are RFC 9457 Problem Details with `Content-Type: application/problem+json` and an RFC 9449 `WWW-Authenticate: DPoP error="..."` header. Every 401 also carries `algs="..."` so clients can discover supported algorithms.
+## Options
 
-| Status | Code | `error=` | When |
-|--------|------|----------|------|
-| 401 | `INVALID_DPOP_PROOF` | `invalid_dpop_proof` | Header missing/malformed/oversized, signature invalid, claims invalid (htm, htu, iat, typ, alg, jwk), multiple `DPoP` headers |
-| 401 | `MISSING_ACCESS_TOKEN` | `invalid_token` | `requireAccessToken: true` and `Authorization: DPoP` missing |
-| 401 | `ATH_MISMATCH` | `invalid_token` | `ath` claim does not match SHA-256 of access token |
-| 401 | `JTI_REPLAY` | `invalid_dpop_proof` | `jti` already used within `jtiTtl` |
-| 401 | `USE_NONCE` | `use_dpop_nonce` | `nonceProvider` set and proof has no current `nonce` claim. Response carries fresh `DPoP-Nonce` header |
+| Option | Default | Notes |
+| --- | --- | --- |
+| `nonceStore` | required | `jti` replay cache |
+| `requireAccessToken` | `false` | |
+| `algorithms` | all supported | ES256/384/512, RS256/384/512, PS256/384/512, EdDSA, Ed25519; `none` and `HS*` are always rejected |
+| `iatTolerance` | `60` (s) | |
+| `jtiTtl` | `300000` (ms) | the `jti` is kept at least until the end of second `iat + iatTolerance` |
+| `getRequestUrl` / `getAccessToken` | `c.req.url` / `Authorization: DPoP` | |
+| `nonceProvider` | none | `memoryNonceProvider({ rotateAfter, retainPrevious })` or your own |
+| `onError` | Problem Details | `(error, c) => Response`; fall back to `problemResponse(error)` |
+| `maxProofSize` / `maxAccessTokenSize` | `8192` / `4096` (bytes) | checked before any decoding |
+| `htuComparison` | `"strict"` | or `"trailing-slash-insensitive"` |
+| `allowFutureIat` | `false` | |
+| `clock` | `Date.now` | ms; for tests and clock-skew compensation |
+
+## Error codes
+
+| `code` | `error=` | When |
+| --- | --- | --- |
+| `INVALID_DPOP_PROOF` | `invalid_dpop_proof` | missing, malformed, oversized, repeated header; bad signature; `typ`, `alg`, `jwk`, `crit`, `htm`, `htu` or `iat` wrong |
+| `JTI_REPLAY` | `invalid_dpop_proof` | the `jti` was already accepted (or a full memory store refuses it) |
+| `MISSING_ACCESS_TOKEN` | `invalid_token` | `requireAccessToken: true` and no token |
+| `ATH_MISMATCH` | `invalid_token` | `ath` is not the SHA-256 of the presented token |
+| `USE_NONCE` | `use_dpop_nonce` | a `nonceProvider` is set and the proof's `nonce` is missing or stale; a fresh `DPoP-Nonce` header is attached |
 
 ## Stores
 
-Pluggable replay cache via the `DPoPNonceStore` interface (`check(jti, expiresAt)` + `purge()`). Built-in:
+| Factory | Import | Consistency | Use for |
+| --- | --- | --- | --- |
+| `memoryNonceStore({ maxSize, sweepInterval })` | `hono-dpop/stores/memory` | per process | development, one instance |
+| `redisStore({ client, keyPrefix, ttl })` | `hono-dpop/stores/redis` | strong, `SET NX EX` | several instances |
+| `d1Store({ database, tableName })` | `hono-dpop/stores/cloudflare-d1` | strong, `INSERT OR IGNORE` | Workers, strict once-only |
+| `durableObjectStore({ storage })` | `hono-dpop/stores/durable-objects` | strong, single writer | Workers, per-tenant isolation |
+| `kvStore({ namespace })` | `hono-dpop/stores/cloudflare-kv` | eventual | Workers tolerating a rare replay |
 
-| Store | Module | Consistency | Atomic insert-if-absent | Best for |
-|-------|--------|-------------|-------------------------|----------|
-| `memoryNonceStore`     | `hono-dpop/stores/memory`            | strong (per process) | yes (single thread) | dev, single-instance |
-| `redisStore`           | `hono-dpop/stores/redis`             | strong               | `SET NX EX`         | multi-instance (BYO ioredis / node-redis / @upstash/redis) |
-| `kvStore`              | `hono-dpop/stores/cloudflare-kv`     | eventual             | best-effort         | Cloudflare Workers tolerating rare replays |
-| `d1Store`              | `hono-dpop/stores/cloudflare-d1`     | strong               | `INSERT OR IGNORE`  | Cloudflare Workers needing strict atomicity |
-| `durableObjectStore`   | `hono-dpop/stores/durable-objects`   | strong               | single writer       | Cloudflare Workers needing per-tenant isolation |
+## Rules and gotchas
 
-## Cross-runtime
-
-Uses Web Crypto only (no `node:crypto`, no JOSE library). Works on Node.js ≥22, Cloudflare Workers, Deno, Bun, and any Web Standards runtime.
+- **Behind a proxy, set `getRequestUrl`.** `htu` must equal the URL the client used, not the internal one.
+- **The memory store fails closed.** At `maxSize` live entries it refuses new proofs instead of forgetting one (which would allow a replay). A flood of self-signed proofs can therefore get legitimate requests refused; use Redis, D1 or Durable Objects in production.
+- **RSA keys are 2048 to 4096 bits**, and `n` must not carry leading zero octets.
+- **`memoryNonceProvider` is per process.** With several instances, implement `NonceProvider` on a shared store.
+- **Throwing `DPoPProofError` (e.g. from `assertJktBinding`) in a route gives the same 401** through Hono's default error handler.
