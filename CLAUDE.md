@@ -12,12 +12,16 @@ DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/r
 - `pnpm lint:fix` — Auto-fix lint issues
 - `pnpm format` — Format code
 - `pnpm typecheck` — Type check (tsc --noEmit)
+- `pnpm knip` — Unused files, exports and dependencies
+- `pnpm check:readme` — Type-check every ```ts example in README.md against src/ (globals and stand-ins in scripts/readme-env.d.ts; mark a fence `ts no-check` to skip) and check the README's Hono/Node ranges match package.json
+- `pnpm mutation` — mutator (mizchi/mutator, Vitest, type-checked mutants, needs Node 24+); CI breaks below 95%, the suite is at 100%. Accept only equivalent mutants (`mutator accept <key> --reason`, kept in mutator.accepted.json)
+- `pnpm test:compat` / `pnpm test:attw` — after build: consumer types (tests/type-compat) and published type resolution
 - `pnpm release` — Build + changeset publish
 
 ## Architecture
 
 - `src/middleware.ts` — `dpop()` factory: header presence + size + multi-header guard, parse, signature/claims verification, optional nonce challenge, optional access-token (`ath`) binding, jti replay check, success-path `DPoP-Nonce` echo
-- `src/verify.ts` — Pure proof verification: `parseProof`, `verifyProofSignature`, `verifyProofClaims` (with `htuComparison` + `allowFutureIat`), `computeAth`, `normalizeHtu`
+- `src/verify.ts` — Pure proof verification: `parseProof` (rejects `crit`), `verifyProofSignature` (a jwk Web Crypto refuses is a 401), `verifyProofClaims` (with `htuComparison` + `allowFutureIat`), `computeAth`, `normalizeHtu`
 - `src/jwk.ts` — JWK validation, RFC 7638 thumbprint, WebCrypto algorithm mapping
 - `src/base64url.ts` — `base64urlEncode` / `base64urlDecode` (no-pad)
 - `src/errors.ts` — RFC 9457 Problem Details with `DPoPErrorCode` and RFC 9449 `WWW-Authenticate: DPoP error="..."` headers; `ProblemDetail` carries optional `wwwAuthExtras` and `additionalHeaders` so error constructors (e.g. `useNonce`) can attach `nonce`, `algs`, `DPoP-Nonce`

@@ -4,7 +4,6 @@ export default defineConfig({
 	test: {
 		coverage: {
 			provider: "v8",
-			reporter: ["text", "lcov"],
 			include: ["src/**/*.ts"],
 			exclude: ["src/index.ts", "src/types.ts", "src/stores/types.ts"],
 			thresholds: {

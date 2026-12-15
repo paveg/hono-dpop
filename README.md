@@ -2,7 +2,6 @@
 
 [![npm version](https://img.shields.io/npm/v/hono-dpop)](https://www.npmjs.com/package/hono-dpop)
 [![CI](https://github.com/paveg/hono-dpop/actions/workflows/ci.yml/badge.svg)](https://github.com/paveg/hono-dpop/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/paveg/hono-dpop/graph/badge.svg)](https://codecov.io/gh/paveg/hono-dpop)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 DPoP ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) proof-of-possession middleware for [Hono](https://hono.dev).
@@ -33,18 +32,18 @@ Works on Cloudflare Workers, Deno, and Bun in addition to Node.js. Pure Web Cryp
 
 ### Requirements
 
-- Hono `>= 4.0.0` (peer dependency)
-- TypeScript `>= 5.0` — the published `.d.ts` files are CI-tested against TS 5.0, 5.4, 5.7, and 5.9. Older TS versions may work but are not verified.
-- Node.js `>= 22` (for Node.js consumers)
+- Hono `>=4.13.7` (peer dependency; Hono 5 is tested in CI too)
+- TypeScript `>= 5.0` — the published `.d.ts` files are CI-tested against TS 5.0, 5.4, 5.7, 5.9, 6.0 and 7.0. Older TS versions may work but are not verified.
+- Node.js `>=22` (for Node.js consumers)
 
 ## Quick Start
 
 ```ts
 import { Hono } from "hono";
-import { dpop } from "hono-dpop";
+import { type DPoPEnv, dpop } from "hono-dpop";
 import { memoryNonceStore } from "hono-dpop/stores/memory";
 
-const app = new Hono();
+const app = new Hono<DPoPEnv>();
 
 app.use("/api/*", dpop({ nonceStore: memoryNonceStore() }));
 
@@ -59,6 +58,9 @@ app.get("/api/me", (c) => {
 ## Options
 
 ```ts
+import { dpop, memoryNonceProvider } from "hono-dpop";
+import { memoryNonceStore } from "hono-dpop/stores/memory";
+
 dpop({
   // Required: replay cache for jti
   nonceStore: memoryNonceStore(),
@@ -85,7 +87,7 @@ dpop({
   requireAccessToken: true,
 
   // Custom error response (default: RFC 9457 Problem Details)
-  onError: (error, c) => c.json({ error: error.code }, error.status),
+  onError: (error, c) => c.json({ error: error.code }, 401),
 
   // Server-issued nonce challenge (RFC 9449 §8). When set, proofs missing or
   // with an invalid `nonce` claim are rejected with `error="use_dpop_nonce"`
@@ -120,15 +122,21 @@ import { assertJktBinding, verifyJktBinding } from "hono-dpop";
 // WWW-Authenticate response (DPoPProofError.getResponse()):
 app.get("/api/me", async (c) => {
   const proof = c.get("dpop")!;
+  // Your access-token verifier; it returns the token's claims, including cnf.jkt.
   const claims = await verifyMyAccessToken(c.req.header("Authorization"));
   assertJktBinding(claims, proof.jkt); // throws DPoPProofError on mismatch
   return c.json({ ok: true });
 });
 
 // Boolean variant for explicit branching:
-if (!verifyJktBinding(claims, proof.jkt)) {
-  return c.text("binding failed", 401);
-}
+app.get("/api/orders", async (c) => {
+  const proof = c.get("dpop")!;
+  const claims = await verifyMyAccessToken(c.req.header("Authorization"));
+  if (!verifyJktBinding(claims, proof.jkt)) {
+    return c.text("binding failed", 401);
+  }
+  return c.json({ orders: [] });
+});
 ```
 
 ## Errors
@@ -220,8 +228,8 @@ Per-object single-writer guarantee → atomic without explicit locks. Ideal for 
 ```ts
 import { durableObjectStore } from "hono-dpop/stores/durable-objects";
 
-// inside a Durable Object class
-const nonceStore = durableObjectStore({ storage: this.ctx.storage });
+// inside a Durable Object class, where `this.ctx.storage` is the Object's storage
+const nonceStore = durableObjectStore({ storage: ctx.storage });
 ```
 
 ### Custom Store
@@ -230,9 +238,15 @@ const nonceStore = durableObjectStore({ storage: this.ctx.storage });
 import type { DPoPNonceStore } from "hono-dpop";
 
 const customStore: DPoPNonceStore = {
-  // Atomically: returns true if jti was NOT seen, false if already seen.
-  async check(jti, expiresAt) { /* ... */ },
-  async purge() { /* return number of removed entries */ },
+  // Atomically: return true if jti was NOT seen (and record it until expiresAt),
+  // false if already seen.
+  async check(jti, expiresAt) {
+    return mySharedStore.insertIfAbsent(jti, expiresAt);
+  },
+  // Remove expired entries; return how many were removed.
+  async purge() {
+    return 0;
+  },
 };
 ```
 
@@ -242,6 +256,7 @@ Optional. When set, the middleware emits `use_dpop_nonce` challenges and validat
 
 ```ts
 import { dpop, memoryNonceProvider } from "hono-dpop";
+import { memoryNonceStore } from "hono-dpop/stores/memory";
 
 app.use("/api/*", dpop({
   nonceStore: memoryNonceStore(),
@@ -258,8 +273,14 @@ For multi-instance deployments, implement `NonceProvider` against a shared store
 import type { NonceProvider } from "hono-dpop";
 
 const customProvider: NonceProvider = {
-  async issueNonce(c) { /* return a fresh nonce string */ },
-  async isValid(nonce, c) { /* return true for currently/recently valid nonces */ },
+  // Return the current nonce (mint and share a new one when it is due).
+  async issueNonce(c) {
+    return mySharedStore.currentNonce();
+  },
+  // Return true for the current nonce and, during rotation, the previous one.
+  async isValid(nonce, c) {
+    return mySharedStore.isRecentNonce(nonce);
+  },
 };
 ```
 
