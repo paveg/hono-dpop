@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { base64urlDecode, base64urlEncode } from "../src/base64url.js";
 import { dpop } from "../src/middleware.js";
 import { durableObjectStore } from "../src/stores/durable-objects.js";
@@ -129,7 +130,12 @@ describe("memoryNonceStore never forgets a live jti", () => {
 describe("RSA modulus size counts significant bits", () => {
 	const padded = async (name: "RSASSA-PKCS1-v1_5" | "RSA-PSS", bits: number) => {
 		const keyPair = (await crypto.subtle.generateKey(
-			{ name, modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+			{
+				name,
+				modulusLength: bits,
+				publicExponent: new Uint8Array([1, 0, 1]),
+				hash: "SHA-256",
+			},
 			true,
 			["sign", "verify"],
 		)) as CryptoKeyPair;
@@ -153,7 +159,12 @@ describe("RSA modulus size counts significant bits", () => {
 				alg,
 				keyPair: alg === "RS256" ? keyPair : await generateKeyPair(alg),
 				jwk,
-				payload: { jti: freshJti(), htm: "POST", htu: URL_, iat: Math.floor(Date.now() / 1000) },
+				payload: {
+					jti: freshJti(),
+					htm: "POST",
+					htu: URL_,
+					iat: Math.floor(Date.now() / 1000),
+				},
 			});
 			const app = appWith({ nonceStore: memoryNonceStore() });
 			const res = await app.request(URL_, { method: "POST", headers: { DPoP: proof } });

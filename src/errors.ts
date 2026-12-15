@@ -96,7 +96,7 @@ export class DPoPProofError extends Error {
  *  logs verbatim. Sanitization prevents log/terminal injection (CRLF log
  *  forging, ANSI escape spoofing). */
 function sanitizeDetail(detail: string): string {
-	// biome-ignore lint/suspicious/noControlCharactersInRegex: deliberate stripping of control chars.
+	// oxlint-disable-next-line no-control-regex -- deliberate stripping of control chars.
 	const cleaned = detail.replace(/[\x00-\x1F\x7F-\x9F]/g, "");
 	const MAX_DETAIL_LEN = 256;
 	return cleaned.length > MAX_DETAIL_LEN ? `${cleaned.slice(0, MAX_DETAIL_LEN)}…` : cleaned;

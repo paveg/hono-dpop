@@ -1,10 +1,12 @@
 import { createServer as createHttpServer } from "node:http";
 import { type AddressInfo, createServer as createTcpServer, type Server } from "node:net";
+
 import { Redis as UpstashRedis } from "@upstash/redis";
 import { Hono } from "hono";
 import IORedis from "ioredis";
 import { createClient } from "redis";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import { dpop } from "../../src/middleware.js";
 import { type RedisStoreClient, redisStore } from "../../src/stores/redis.js";
 import { freshJti, generateKeyPair, nowSeconds, signProof } from "../helpers.js";
@@ -70,7 +72,8 @@ const parseResp = (buffer: string): { commands: string[][]; rest: string } => {
 			const lenEnd = buffer.indexOf("\r\n", pos);
 			if (lenEnd === -1) return { commands, rest: buffer.slice(start) };
 			const len = Number(buffer.slice(pos + 1, lenEnd));
-			if (buffer.length < lenEnd + 2 + len + 2) return { commands, rest: buffer.slice(start) };
+			if (buffer.length < lenEnd + 2 + len + 2)
+				return { commands, rest: buffer.slice(start) };
 			args.push(buffer.slice(lenEnd + 2, lenEnd + 2 + len));
 			pos = lenEnd + 2 + len + 2;
 		}

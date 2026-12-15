@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import {
 	clampHttpStatus,
 	DPoPErrors,
@@ -243,7 +244,9 @@ describe("wwwAuthenticateHeader — quoteString boundaries (via header)", () => 
 	});
 
 	it("formats with no extras when extras is undefined", () => {
-		expect(wwwAuthenticateHeader("invalid_token", undefined)).toBe('DPoP error="invalid_token"');
+		expect(wwwAuthenticateHeader("invalid_token", undefined)).toBe(
+			'DPoP error="invalid_token"',
+		);
 	});
 
 	it("appends a single extra parameter", () => {
@@ -410,7 +413,9 @@ describe("error details (what clients and logs read)", () => {
 		expect(DPoPErrors.athMismatch().detail).toBe(
 			"The DPoP proof's ath claim does not match the access token",
 		);
-		expect(DPoPErrors.jtiReplay().detail).toBe("The jti has been used within the replay window");
+		expect(DPoPErrors.jtiReplay().detail).toBe(
+			"The jti has been used within the replay window",
+		);
 		expect(DPoPErrors.useNonce("n").detail).toBe(
 			"Resource server requires a server-issued nonce in the DPoP proof",
 		);

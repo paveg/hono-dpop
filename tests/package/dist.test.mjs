@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { describe, test } from "node:test";
+
 import { Hono } from "hono";
 
 const require = createRequire(import.meta.url);
@@ -28,7 +29,9 @@ async function signProof(url, method) {
 		"verify",
 	]);
 	const { kty, crv, x, y } = await crypto.subtle.exportKey("jwk", keys.publicKey);
-	const header = b64url(JSON.stringify({ typ: "dpop+jwt", alg: "ES256", jwk: { kty, crv, x, y } }));
+	const header = b64url(
+		JSON.stringify({ typ: "dpop+jwt", alg: "ES256", jwk: { kty, crv, x, y } }),
+	);
 	const payload = b64url(
 		JSON.stringify({
 			jti: crypto.randomUUID(),
@@ -68,7 +71,10 @@ for (const [format, load] of Object.entries(loaders)) {
 
 			const replay = await app.request(url, { headers: { DPoP: proof } });
 			assert.equal(replay.status, 401);
-			assert.equal(replay.headers.get("Content-Type"), "application/problem+json; charset=utf-8");
+			assert.equal(
+				replay.headers.get("Content-Type"),
+				"application/problem+json; charset=utf-8",
+			);
 			assert.equal((await replay.json()).code, "JTI_REPLAY");
 		});
 

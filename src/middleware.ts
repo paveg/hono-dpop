@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+
 import { DPoPErrors, DPoPProofError, type ProblemDetail, problemResponse } from "./errors.js";
 import {
 	isSupportedAlgorithm,
@@ -74,7 +75,9 @@ export function dpop(options: DPoPOptions) {
 
 		// Size shield: bound the input before any decode/parse work.
 		if (sizingEncoder.encode(proofHeader).length > maxProofSize) {
-			return errorResponse(DPoPErrors.invalidProof(`DPoP header exceeds ${maxProofSize} bytes`));
+			return errorResponse(
+				DPoPErrors.invalidProof(`DPoP header exceeds ${maxProofSize} bytes`),
+			);
 		}
 
 		// RFC 9449 §4.3: exactly one DPoP header. The Headers API joins multiple
@@ -145,7 +148,9 @@ export function dpop(options: DPoPOptions) {
 		if (accessToken !== undefined) {
 			if (typeof parsed.payload.ath !== "string") {
 				return errorResponse(
-					DPoPErrors.invalidProof("ath claim is required when an access token is presented"),
+					DPoPErrors.invalidProof(
+						"ath claim is required when an access token is presented",
+					),
 				);
 			}
 			// A plain comparison is enough: both sides are public (the client sent the token
@@ -165,7 +170,10 @@ export function dpop(options: DPoPOptions) {
 		);
 		// Stores measure expiry on the wall clock; carry over the remaining time as seen
 		// by `clock`, so a skewed clock neither forgets a jti early nor stores a past one.
-		const fresh = await nonceStore.check(parsed.payload.jti, Date.now() + (expiresAt - clock()));
+		const fresh = await nonceStore.check(
+			parsed.payload.jti,
+			Date.now() + (expiresAt - clock()),
+		);
 		if (!fresh) {
 			return errorResponse(DPoPErrors.jtiReplay());
 		}

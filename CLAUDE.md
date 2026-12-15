@@ -8,7 +8,7 @@ DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/r
 
 - `pnpm test` — Run tests (vitest)
 - `pnpm build` — Build ESM + CJS (tsup)
-- `pnpm lint` — Check linting (biome)
+- `pnpm lint` — oxlint + oxfmt check (`pnpm lint:fix` fixes both)
 - `pnpm lint:fix` — Auto-fix lint issues
 - `pnpm format` — Format code
 - `pnpm typecheck` — Type check (tsc --noEmit)
@@ -72,8 +72,8 @@ ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA. `none`, `H
 ## Conventions
 
 - Package manager: pnpm (not npm)
-- Formatter/linter: Biome (tabs, double quotes, semicolons always, line width 100)
-- Pre-commit hook: lefthook runs `biome check` on staged files
+- Linter: oxlint (`.oxlintrc.json`); formatter: oxfmt (`.oxfmtrc.json`: tabs, double quotes, semicolons, line width 100, sorted imports; Markdown and YAML are not formatted)
+- Pre-commit hook: lefthook runs oxlint and `oxfmt --check` on staged files
 - Tests: vitest with v8 coverage (100% target excluding barrels and type-only files)
 - TDD: write tests first, then implementation
 - Error responses: RFC 9457 `application/problem+json` + RFC 9449 `WWW-Authenticate: DPoP` semantics

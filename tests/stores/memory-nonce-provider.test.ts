@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { describe, expect, it } from "vitest";
+
 import { memoryNonceProvider } from "../../src/stores/memory-nonce-provider.js";
 
 const fakeCtx = {} as Context;
@@ -155,7 +156,9 @@ describe("memoryNonceProvider", () => {
 
 		it("isValid for an unrelated UUID returns false", async () => {
 			const provider = memoryNonceProvider();
-			expect(await provider.isValid("11111111-1111-1111-1111-111111111111", fakeCtx)).toBe(false);
+			expect(await provider.isValid("11111111-1111-1111-1111-111111111111", fakeCtx)).toBe(
+				false,
+			);
 		});
 	});
 });
