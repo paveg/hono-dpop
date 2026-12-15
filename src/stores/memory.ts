@@ -2,8 +2,9 @@ import type { DPoPNonceStore } from "./types.js";
 
 export interface MemoryNonceStoreOptions {
 	/**
-	 * Maximum entries before FIFO eviction of the oldest entry. Default: 100_000.
-	 * Set to a higher value if your peak QPS × jtiTtl exceeds this.
+	 * Maximum entries. Default: 100_000. When every entry is still live, new jtis are
+	 * refused (the request gets a `jti_replay` 401) rather than a live one forgotten,
+	 * which would reopen replay. Size it above your peak QPS × jtiTtl.
 	 */
 	maxSize?: number;
 	/** Minimum interval between background sweeps, in milliseconds (default: 60_000). */
@@ -45,12 +46,14 @@ export function memoryNonceStore(options: MemoryNonceStoreOptions = {}): MemoryN
 			if (existingExp !== undefined && existingExp > now) {
 				return false;
 			}
-			map.set(jti, expiresAt);
-			if (map.size > maxSize) {
-				// size grew past the cap on this insert, so the oldest key is always a
-				// distinct, older entry than the jti we just added — evict it.
-				map.delete(map.keys().next().value as string);
+			if (map.size >= maxSize) {
+				// Full: drop what has expired, and if every entry is still live, refuse the
+				// new jti. Evicting a live one would let its proof be replayed.
+				lastSweep = Number.NEGATIVE_INFINITY;
+				sweepIfDue(now);
+				if (map.size >= maxSize) return false;
 			}
+			map.set(jti, expiresAt);
 			return true;
 		},
 

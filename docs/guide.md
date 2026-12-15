@@ -35,14 +35,24 @@ Only then does your handler run, with the verified proof on `c.get("dpop")`. Eve
 
 ## Stores
 
-A store keeps each `jti` until `max(iat + jtiTtl, iat + iatTolerance)`, the time after which the
-proof would be refused anyway.
+A store keeps each `jti` until `max(iat + jtiTtl, iat + iatTolerance + 1s)`, the time after which
+the proof would be refused anyway (freshness compares whole seconds). The time left is measured on
+the `clock` option and handed to the store as a wall-clock (`Date.now()`) expiry, so a skewed
+`clock` does not shorten or lengthen it.
 
 ### Memory
 
 For development and single-instance servers. It sweeps expired entries at most every
-`sweepInterval` and evicts the oldest entry past `maxSize`. An evicted `jti` can be replayed, so keep
-`maxSize` above your peak requests per `jtiTtl`.
+`sweepInterval`. When it holds `maxSize` entries it sweeps at once, and if every entry is still
+live it refuses new proofs (`jti_replay` 401) rather than forget one, which would allow a replay.
+Keep `maxSize` above your peak requests per `jtiTtl`.
+
+This fails closed on purpose: RFC 9449 §11.1 asks the server not to accept a `jti` twice, and
+evicting a live one would let anyone with their own key flood `maxSize` proofs and then replay a
+captured proof. The cost is availability: the same flood fills the store, and legitimate proofs get
+a 401 until entries expire (at most `max(jtiTtl, iatTolerance + 1s)`). A process-local cache cannot
+avoid both; in production, use Redis (with a `noeviction` policy), D1 or Durable Objects, which are bounded by storage rather than an entry count, and rate-limit
+proof submissions upstream.
 
 ```ts
 import { memoryNonceStore } from "hono-dpop/stores/memory";

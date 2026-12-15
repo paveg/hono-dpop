@@ -106,6 +106,12 @@ The `nonceStore` remembers each `jti` until its proof can no longer be accepted.
 | Durable Objects | `hono-dpop/stores/durable-objects` | strong (single writer) | Workers, per-tenant isolation |
 | Cloudflare KV | `hono-dpop/stores/cloudflare-kv` | eventual | Workers that tolerate a rare replay |
 
+The memory store holds at most `maxSize` jtis (default 100,000). When all of them are still live it
+refuses new proofs rather than forget one, because a forgotten `jti` can be replayed. The trade-off:
+anyone can mint valid proofs with their own key, so a flood can fill the store and get legitimate
+requests refused until entries expire. Use it in development or on one instance, and use Redis, D1
+or Durable Objects in production.
+
 ```ts
 import Redis from "ioredis";
 import { dpop } from "hono-dpop";
@@ -132,7 +138,7 @@ Each store's options, purging and writing your own store: [guide](docs/guide.md#
 | `maxProofSize` / `maxAccessTokenSize` | `8192` / `4096` | Byte limits checked before any decoding |
 | `htuComparison` | `"strict"` | `"trailing-slash-insensitive"` ignores a trailing `/` |
 | `allowFutureIat` | `false` | Accept an `iat` ahead of the server clock |
-| `clock` | `Date.now` | Milliseconds clock, for tests |
+| `clock` | `Date.now` | Milliseconds clock, for tests or clock-skew compensation |
 
 Every option with an example: [guide](docs/guide.md#options-in-detail).
 

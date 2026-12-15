@@ -55,7 +55,7 @@ Every one of these returns 401 with `WWW-Authenticate: DPoP error="..."`. See AD
 
 A `DPoP` header is a bearer credential for the duration of one request. A network observer or a malicious downstream service that captures it should not be able to repeat the request.
 
-**Defense.** The proof carries a `jti`. The middleware computes `expiresAt = max(iat * 1000 + jtiTtl, (iat + iatTolerance) * 1000)`, so a `jti` is never forgotten while its proof is still acceptable, and calls `nonceStore.check(jti, expiresAt)`. The store contract (`src/stores/types.ts`) is **atomic test-and-set**: exactly one concurrent caller may observe `true` for a given `jti`.
+**Defense.** The proof carries a `jti`. The middleware computes `expiresAt = max(iat * 1000 + jtiTtl, (iat + iatTolerance + 1) * 1000)` (freshness compares whole seconds, so the proof is acceptable through second `iat + iatTolerance`), so a `jti` is never forgotten while its proof is still acceptable. The time left on `clock` is passed to the store as `Date.now() + (expiresAt - clock())`, so a skewed `clock` neither stores an already-past expiry nor makes Redis refuse every proof. It then and calls `nonceStore.check(jti, expiresAt)`. The store contract (`src/stores/types.ts`) is **atomic test-and-set**: exactly one concurrent caller may observe `true` for a given `jti`.
 
 **Enforcement.** `src/middleware.ts` runs the store check after — and only after — signature, claims, and (if applicable) `ath` verification have all passed. The relevant ordering, taken from the source:
 
@@ -72,7 +72,7 @@ This ordering means a rejected proof never poisons the cache, so an attacker can
 
 **Caller's job.** Replay protection is only as strong as the store. The built-in `memoryNonceStore` is process-local — fine for single-instance development, broken under horizontal scaling. Multi-instance deployments require a shared store (Redis with `SET NX PX`, Cloudflare KV with conditional put, a Durable Object, etc.). Implementers must verify their backend honors the atomicity clause; a naive `get`-then-`set` will pass single-thread tests and fail under concurrency.
 
-**Memory-store specific note.** `src/stores/memory.ts` enforces an optional `maxSize` via FIFO eviction of the oldest entry. Under sustained load above `maxSize / jtiTtl` proofs per second, an attacker who can predict (or wait for) the eviction of a specific `jti` regains the ability to replay it. Pick `maxSize` generously, or use a backing store with native expiration (Redis with PX, Cloudflare KV with `expirationTtl`).
+**Memory-store specific note.** `src/stores/memory.ts` caps entries at `maxSize`. When full it sweeps expired entries at once, and if every entry is still live it refuses the new `jti` (fail closed). It never evicts a live `jti`: before 2026-12, FIFO eviction let anyone with their own key flood `maxSize` proofs and then replay a captured one. Under sustained load above `maxSize / jtiTtl` proofs per second, legitimate proofs are refused until entries expire, so pick `maxSize` generously, or use a backing store with native expiration (Redis, Cloudflare KV).
 
 ## 2. Stolen access token without the matching key
 
@@ -97,6 +97,8 @@ A client may declare `alg: "ES256"` in the JWS header but supply an `RSA` jwk, e
 - `EdDSA` → `kty: OKP` with `crv: Ed25519`
 
 `parseProof` additionally requires `typ === "dpop+jwt"` (RFC 9449 §4.2).
+
+RSA keys must be 2048 to 4096 bits. `assertPublicJwk` rejects an `n` with leading zero octets (RFC 7518 §6.3.1.1), so a short modulus cannot be padded past the 2048-bit floor; before 2026-12 such padding admitted 1024-bit keys and made RSA-PSS verification throw (a 500).
 
 ## 4. Forged jwk in the proof header
 
@@ -248,7 +250,7 @@ A short list of things to verify before relying on this middleware in production
 
 - [ ] You compare `c.get("dpop").jkt` against your access token's `cnf.jkt` claim somewhere downstream. Without this, threat #2 is open.
 - [ ] Your `nonceStore` is shared across all instances that can serve the same request. The default `memoryNonceStore` is not.
-- [ ] If you use `memoryNonceStore` with a `maxSize`, you have headroom: peak QPS × `jtiTtl` is well below `maxSize`. Otherwise FIFO eviction can let a `jti` be replayed (threat #1).
+- [ ] If you use `memoryNonceStore` with a `maxSize`, you have headroom: peak QPS × `jtiTtl` is well below `maxSize`. Otherwise a full store refuses new proofs until entries expire (threat #1).
 - [ ] Your `nonceStore.check` implementation is genuinely atomic. Test it under contention (e.g., 100 concurrent calls with the same `jti` — exactly one must return `true`).
 - [ ] If the middleware sits behind a reverse proxy that rewrites the URL or path, you have configured `getRequestUrl` to return the canonical external URL.
 - [ ] You have edge-level header-size caps (CDN, ingress) as defense-in-depth, even though `maxProofSize` / `maxAccessTokenSize` already bound the application-layer reach.

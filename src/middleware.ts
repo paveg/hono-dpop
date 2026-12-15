@@ -156,13 +156,16 @@ export function dpop(options: DPoPOptions) {
 		}
 
 		// jti replay check is last so leak-free: only valid proofs reach the store.
-		// The proof is acceptable until iat + iatTolerance, so the jti must be kept at
-		// least that long whatever jtiTtl says; a shorter memory would reopen replay.
+		// Freshness compares whole seconds, so the proof is accepted until the end of
+		// second iat + iatTolerance; the jti must be kept at least that long whatever
+		// jtiTtl says, or the last second would accept a replay.
 		const expiresAt = Math.max(
 			parsed.payload.iat * 1000 + jtiTtl,
-			(parsed.payload.iat + iatTolerance) * 1000,
+			(parsed.payload.iat + iatTolerance + 1) * 1000,
 		);
-		const fresh = await nonceStore.check(parsed.payload.jti, expiresAt);
+		// Stores measure expiry on the wall clock; carry over the remaining time as seen
+		// by `clock`, so a skewed clock neither forgets a jti early nor stores a past one.
+		const fresh = await nonceStore.check(parsed.payload.jti, Date.now() + (expiresAt - clock()));
 		if (!fresh) {
 			return errorResponse(DPoPErrors.jtiReplay());
 		}
