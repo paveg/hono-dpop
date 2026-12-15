@@ -75,6 +75,9 @@ curl -i -H "DPoP: $PROOF" -H "Authorization: DPoP $TOKEN" https://api.example.co
 
 Behind a reverse proxy, pass `getRequestUrl` so `htu` is compared with the URL the client used.
 
+To see both sides, [examples/quickstart.ts](examples/quickstart.ts) signs proofs with Web Crypto,
+answers a nonce challenge and gets a replay refused: `pnpm build && node examples/quickstart.ts`.
+
 ## Binding the access token
 
 The middleware checks the proof, not the token. Verify the token with your own JWT or introspection
@@ -183,7 +186,8 @@ dpop({
 
 - [Guide](docs/guide.md): every store and option, nonces, reading the proof, what is left to you
 - [Threat model](docs/security/threat-model.md): what the middleware defends against and what it does not
-- [Architecture decision records](docs/adr/): no JOSE dependency, 401 for every failure, and more
+- [Quickstart program](examples/quickstart.ts): a server and a Web Crypto client in one file
+- [Architecture decision records](docs/adr/README.md): no JOSE dependency, 401 for every failure, a fail-closed memory store, and more
 - [llms.txt](llms.txt): a short reference for AI coding assistants
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md)
 

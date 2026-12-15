@@ -1,9 +1,9 @@
-// Type-checks the TypeScript examples in README.md and docs/guide.md against src/,
+// Type-checks the TypeScript examples in README.md and docs/guide.md, and examples/*.ts, against src/,
 // and checks that the README states the Hono and Node.js ranges from package.json.
 // A ```ts block whose info string contains "no-check" is skipped.
 // scripts/readme-env.d.ts declares the few globals that fragments use (app, env, ...).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -33,6 +33,11 @@ for (const file of ["README.md", "docs/guide.md"].filter((f) => existsSync(join(
 		writeFileSync(join(out, name), `${m[2]}\nexport {};\n`);
 		snippets.push(name);
 	}
+}
+
+// Example programs are type-checked whole.
+for (const file of readdirSync(join(root, "examples")).filter((f) => f.endsWith(".ts"))) {
+	snippets.push(join(root, "examples", file));
 }
 
 const paths = {};

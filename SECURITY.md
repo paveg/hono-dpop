@@ -1,37 +1,30 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-| Version | Supported |
-|---------|-----------|
-| 0.x.x | Yes |
+The latest `0.x` release gets security fixes. Upgrade to it before reporting.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-**Do not open a public issue for security vulnerabilities.**
+**Do not open a public issue.** Report it privately through
+[GitHub Security Advisories](https://github.com/paveg/hono-dpop/security/advisories/new) with:
 
-Please report security issues via [GitHub Security Advisories](https://github.com/paveg/hono-dpop/security/advisories/new).
+- what is wrong, and the version you tested
+- a proof: a failing test, a script, or the request that gets the wrong answer
+- the impact you expect
 
-Include:
+You get a first answer within 72 hours. The fix is released before the details are made public,
+and you are credited in the advisory unless you prefer otherwise.
 
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact
-- Suggested fix (if any)
+## What counts
 
-You can expect an initial response within 72 hours. We will work with you to understand and address the issue before any public disclosure.
+This middleware checks proofs from untrusted clients, so these are vulnerabilities:
 
-## Scope
+- a forged, expired, or wrong-request proof is accepted
+- the same proof is accepted twice by a store that claims strong consistency
+- an algorithm outside the allowed list (`none`, `HS*`, a weak RSA key) is accepted
+- input from an unauthenticated client causes a 500, an unhandled rejection, or disproportionate work
 
-This policy covers the `hono-dpop` npm package. Vulnerabilities in dependencies should be reported to the respective maintainers.
-
-## Cryptographic Considerations
-
-This middleware verifies asymmetric signatures from untrusted clients. If you discover a parsing or verification issue that could lead to:
-
-- Accepting a forged proof
-- Bypassing `jti` replay protection
-- Accepting a non-asymmetric or `none` algorithm
-- Timing leaks during key/proof comparison
-
-…please prioritize disclosure via the channel above.
+The [threat model](docs/security/threat-model.md) lists what the middleware defends and what is
+left to the application (access-token validation, `cnf.jkt` binding, rate limiting, KV's
+best-effort replay detection). A problem in a dependency belongs to that project.

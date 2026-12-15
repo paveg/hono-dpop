@@ -1,57 +1,68 @@
 # Contributing to hono-dpop
 
-Thank you for your interest in contributing! This guide will help you get started.
+Thanks for helping. This is a security middleware, so every change comes with tests that prove it,
+and every rule that a script can check runs in CI.
 
-## Development Setup
+## Setup
 
 ```bash
 git clone https://github.com/paveg/hono-dpop.git
 cd hono-dpop
-pnpm install
+pnpm install   # also installs the lefthook pre-commit hook (oxlint + oxfmt on staged files)
 ```
+
+Node.js 24 or later is needed for mutation testing; everything else runs on Node.js 22.
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `pnpm test` | Run tests (vitest) |
-| `pnpm test:watch` | Run tests in watch mode |
-| `pnpm build` | Build ESM + CJS (tsup) |
-| `pnpm lint` | Lint (oxlint) and check formatting (oxfmt) |
-| `pnpm lint:fix` | Auto-fix lint issues |
-| `pnpm format` | Format code |
-| `pnpm typecheck` | Type check (tsc --noEmit) |
+| Command | What it checks |
+| --- | --- |
+| `pnpm test` | vitest, 100% coverage on every metric (`pnpm test:watch` to watch) |
+| `pnpm lint` / `pnpm lint:fix` | oxlint and oxfmt |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm knip` | unused files, exports and dependencies |
+| `pnpm check:readme` | every ```` ```ts ```` block in README.md and docs/guide.md, and `examples/*.ts`, type-check against `src/`; the README states the Hono and Node.js ranges from package.json |
+| `pnpm mutation` | mutation testing with [mutator](https://github.com/mizchi/mutator); CI fails below 95%, the suite is at 100%. `pnpm exec mutator --since origin/main` checks only your branch's lines |
+| `pnpm build` | tsup, ESM + CJS |
+| `pnpm test:compat` / `pnpm test:attw` / `pnpm test:dist` | after a build: the published types on TypeScript 5.0 to 7.0, type resolution for every entry point, and real requests through the CJS and ESM builds plus `examples/quickstart.ts` |
+| `pnpm bench` | benchmarks (Vitest 5 `bench` fixture) |
 
-## Workflow
+## Making a change
 
-1. Fork the repository and create a branch from `main`.
-2. Write tests first, then implement your changes (TDD).
-3. Run `pnpm test` and `pnpm typecheck` to verify.
-4. Run `pnpm lint` — a pre-commit hook runs oxlint and oxfmt on staged files.
-5. Open a pull request against `main`.
+1. Branch from `main`.
+2. Write the failing test first. Test names carry IDs (`RW1`, `K1`, …) so a requirement can be
+   traced to its test; end-to-end cases go through `app.request()`.
+3. Make it pass, then run `pnpm lint && pnpm typecheck && pnpm test`.
+4. Add a changeset (`pnpm changeset`) for anything a user can notice. Its text opens with
+   "No breaking changes." or "Breaking change: …". Before 1.0, breaking changes are minor bumps.
+5. Open a pull request. The `ci-pass` check must be green.
 
-## Code Style
+For a change to verification logic, also read the [threat model](docs/security/threat-model.md)
+and update it when the defence changes. Design decisions live in [docs/adr](docs/adr).
 
-- **Linter**: oxlint. **Formatter**: oxfmt (tabs, double quotes, semicolons, 100-char line width)
-- **Tests**: vitest with 100% coverage target (v8 provider)
-- **Comments**: English only; write "why", not "what"
+## Adding a store
 
-## Commit Messages
+A store implements `DPoPNonceStore` (`src/stores/types.ts`): `check(jti, expiresAt)` must be an
+atomic insert-if-absent that returns `false` for a `jti` it still holds, and `expiresAt` is a
+wall-clock time in milliseconds. To add one:
 
-Keep commit messages concise and descriptive. Use [Changesets](https://github.com/changesets/changesets) for versioning:
-
-```bash
-pnpm changeset
-```
+1. Create `src/stores/<name>.ts` and `tests/stores/<name>.test.ts`.
+2. Add the subpath to `exports` in package.json and to `tsup.config.ts`.
+3. Add it to the store tables in README.md, docs/guide.md and llms.txt.
 
 ## Releases
 
-Releases are managed by [Changesets](https://github.com/changesets/changesets). Every change that should appear in the changelog requires a changeset (`pnpm changeset`) committed alongside the code; merging the resulting "Version Packages" PR on `main` triggers the [release workflow](./.github/workflows/release.yml), which publishes to npm. Each published tarball is signed with [npm provenance](https://docs.npmjs.com/generating-provenance-statements) (Sigstore) — the workflow runs on GitHub-hosted runners with `id-token: write` and `publishConfig.provenance` is enabled in `package.json`. Verify a published release with `npm audit signatures hono-dpop` or via the Sigstore badge on the package's [npm page](https://www.npmjs.com/package/hono-dpop).
+Fully automated. Merging to `main` makes [changesets](https://github.com/changesets/changesets)
+open or update a "Version Packages" pull request; merging that one publishes to npm from the
+[release workflow](.github/workflows/release.yml) through npm Trusted Publishing (OIDC, no token),
+with [provenance](https://docs.npmjs.com/generating-provenance-statements). Check a release with
+`npm audit signatures`.
 
-## Reporting Issues
+## Reporting issues
 
-Use [GitHub Issues](https://github.com/paveg/hono-dpop/issues). For security vulnerabilities, see [SECURITY.md](./SECURITY.md).
+Use [GitHub Issues](https://github.com/paveg/hono-dpop/issues). Report security issues privately:
+see [SECURITY.md](SECURITY.md).
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the [MIT License](./LICENSE).
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
