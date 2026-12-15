@@ -1,5 +1,30 @@
 # hono-dpop
 
+## 0.4.0
+
+### Minor Changes
+
+- [#96](https://github.com/paveg/hono-dpop/pull/96) [`019507b`](https://github.com/paveg/hono-dpop/commit/019507bb870bf2451dbed017dca1bde9576273a0) Thanks [@paveg](https://github.com/paveg)! - No breaking changes. Fixes in proof verification and the Redis store:
+  
+  - `redisStore` now works with ioredis and @upstash/redis as documented. ioredis is driven through `call("SET", key, "1", "EX", ttl, "NX")`, and the options object carries both `{ NX, EX }` (node-redis) and `{ nx, ex }` (@upstash/redis). Before, @upstash/redis ignored `NX` and accepted every replayed proof, and ioredis failed the `SET`. New exported types: `IORedisClientLike`, `UpstashRedisClientLike`, `RedisStoreClient`, `RedisStoreClientOptions`.
+  - `redisStore` no longer caps entries at 300 seconds by default; an entry lives until its proof can no longer be accepted. `ttl` is now an optional ceiling.
+  - The replay cache keeps a `jti` until at least `iat + iatTolerance`, even when `jtiTtl` is shorter, so a proof cannot be replayed while it is still acceptable.
+  - A proof whose `jwk` Web Crypto refuses to import (a point off the curve, a `jwk.alg` or `use` that disagrees) is now a 401 `invalid_dpop_proof` instead of a 500.
+  - A proof with a `crit` header is rejected (RFC 7515 §4.1.11).
+  - `DPoPProofError` has `getResponse()`, so `assertJktBinding` thrown in a route answers 401 with `WWW-Authenticate` through Hono's default error handler instead of 500.
+  - The built-in error body (used without hono-problem-details) now holds only `type`, `title`, `status`, `detail` and `code`, the same as with hono-problem-details. `wwwAuthError`, `wwwAuthExtras` and `additionalHeaders` were already sent as headers.
+  - The npm package no longer ships source maps, like hono.
+  - `hono-problem-details` is no longer an optional peer dependency and is never imported. Error responses are the same whether or not it is installed, as they already were after the body change above.
+
+### Patch Changes
+
+- [#98](https://github.com/paveg/hono-dpop/pull/98) [`9e076b9`](https://github.com/paveg/hono-dpop/commit/9e076b9fa813a33ef3b41a78b728a9659072a385) Thanks [@paveg](https://github.com/paveg)! - No breaking changes. Close replay and crash gaps found in a post-release review:
+  
+  - A proof was accepted during the last second of its `iatTolerance` window after its `jti` had already been forgotten, so it could be replayed (memory, Durable Objects) or wrongly refused (Redis). The `jti` is now kept through the end of that second.
+  - The `clock` option now reaches the replay cache: the time left is measured on `clock` and passed to the store as a wall-clock expiry. A skewed `clock` used to disable replay protection in `memoryNonceStore` and make `redisStore` refuse every proof.
+  - `memoryNonceStore` no longer evicts a live `jti` when it reaches `maxSize` (anyone with their own key could flood it and then replay a captured proof). A full store sweeps expired entries and otherwise refuses new proofs with a `jti_replay` 401.
+  - RSA `jwk.n` with leading zero octets is rejected (RFC 7518 §6.3.1.1). Padding let a 1024-bit key pass the 2048-bit minimum and made PS256/384/512 verification throw a 500.
+
 ## 0.3.0
 
 ### Minor Changes
