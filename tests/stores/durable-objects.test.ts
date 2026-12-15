@@ -188,3 +188,65 @@ describe("durableObjectStore", () => {
 		});
 	});
 });
+
+describe("durableObjectStore — gaps found by mutation testing", () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve)).then(() => {});
+
+	it("O-exp: an entry is expired at exactly its expiresAt (check and purge)", async () => {
+		const storage = createMockStorage();
+		const store = durableObjectStore({ storage });
+		await store.check("a", Date.now() + 1000);
+		vi.advanceTimersByTime(1000);
+		expect(await store.purge()).toBe(1);
+		await store.check("b", Date.now() + 1000);
+		vi.advanceTimersByTime(1000);
+		expect(await store.check("b", Date.now() + 1000)).toBe(true);
+	});
+
+	it("O-await-put: check() resolves only after the entry is written", async () => {
+		const storage = createMockStorage();
+		let release = () => {};
+		storage.put = (key, value) =>
+			new Promise<void>((resolve) => {
+				release = () => {
+					storage.data.set(key, value);
+					resolve();
+				};
+			});
+		let done = false;
+		const pending = durableObjectStore({ storage })
+			.check("a", Date.now() + 1000)
+			.then(() => {
+				done = true;
+			});
+		for (let i = 0; i < 5; i++) await flush();
+		expect(done).toBe(false);
+		release();
+		await pending;
+		expect(done).toBe(true);
+	});
+
+	it("O-await-delete: purge() resolves only after expired entries are deleted", async () => {
+		const storage = createMockStorage();
+		const store = durableObjectStore({ storage });
+		await store.check("a", Date.now() + 1000);
+		vi.advanceTimersByTime(1000);
+		let release = () => {};
+		storage.delete = (key) =>
+			new Promise<boolean>((resolve) => {
+				release = () => resolve(storage.data.delete(key));
+			});
+		let done = false;
+		const pending = store.purge().then(() => {
+			done = true;
+		});
+		for (let i = 0; i < 5; i++) await flush();
+		expect(done).toBe(false);
+		release();
+		await pending;
+		expect(storage.data.size).toBe(0);
+	});
+});

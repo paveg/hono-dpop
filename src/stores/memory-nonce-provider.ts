@@ -44,7 +44,7 @@ export function memoryNonceProvider(options: MemoryNonceProviderOptions = {}): N
 		isValid(nonce) {
 			rotateIfDue();
 			if (nonce === current) return true;
-			if (retainPrevious && previous !== undefined && nonce === previous) return true;
+			if (retainPrevious && nonce === previous) return true;
 			return false;
 		},
 	};

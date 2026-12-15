@@ -71,4 +71,4 @@ Pluggable replay cache via the `DPoPNonceStore` interface (`check(jti, expiresAt
 
 ## Cross-runtime
 
-Uses Web Crypto only (no `node:crypto`, no JOSE library). Works on Node.js ≥20, Cloudflare Workers, Deno, Bun, and any Web Standards runtime.
+Uses Web Crypto only (no `node:crypto`, no JOSE library). Works on Node.js ≥22, Cloudflare Workers, Deno, Bun, and any Web Standards runtime.

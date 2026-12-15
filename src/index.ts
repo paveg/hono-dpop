@@ -34,6 +34,13 @@ export type {
 export type { MemoryNonceStore, MemoryNonceStoreOptions } from "./stores/memory.js";
 export type { MemoryNonceProviderOptions } from "./stores/memory-nonce-provider.js";
 export { memoryNonceProvider } from "./stores/memory-nonce-provider.js";
-export type { RedisClientLike, RedisStoreOptions } from "./stores/redis.js";
+export type {
+	IORedisClientLike,
+	RedisClientLike,
+	RedisStoreClient,
+	RedisStoreClientOptions,
+	RedisStoreOptions,
+	UpstashRedisClientLike,
+} from "./stores/redis.js";
 export type { DPoPNonceStore, NonceProvider } from "./stores/types.js";
 export type { DPoPEnv, DPoPOptions, DPoPVerifiedProof } from "./types.js";

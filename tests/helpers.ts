@@ -104,7 +104,7 @@ export async function exportPublicJwk(key: CryptoKey): Promise<PublicJwk> {
 	return jwk as unknown as PublicJwk;
 }
 
-export interface ProofPayload {
+interface ProofPayload {
 	jti: string;
 	htm: string;
 	htu: string;

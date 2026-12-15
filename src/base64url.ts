@@ -8,21 +8,16 @@ export function base64urlEncode(input: Uint8Array | string): string {
 	for (let i = 0; i < bytes.length; i++) {
 		binary += String.fromCharCode(bytes[i]);
 	}
-	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 }
 
 export function base64urlDecode(input: string): Uint8Array<ArrayBuffer> {
 	if (!BASE64URL_RE.test(input)) {
 		throw new TypeError("invalid base64url");
 	}
-	const padLen = (4 - (input.length % 4)) % 4;
-	const padded = input.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat(padLen);
-	const binary = atob(padded);
-	const bytes = new Uint8Array(binary.length);
-	for (let i = 0; i < binary.length; i++) {
-		bytes[i] = binary.charCodeAt(i);
-	}
-	return bytes;
+	// atob is forgiving-base64: it takes unpadded input and throws on a length of 4n + 1.
+	const binary = atob(input.replace(/-/g, "+").replace(/_/g, "/"));
+	return Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
 }
 
 export function base64urlDecodeToString(input: string): string {

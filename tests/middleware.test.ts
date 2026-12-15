@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { base64urlEncode } from "../src/base64url.js";
+import { assertJktBinding } from "../src/jkt-binding.js";
 import { dpop } from "../src/middleware.js";
 import { memoryNonceStore } from "../src/stores/memory.js";
 import type { DPoPNonceStore, NonceProvider } from "../src/stores/types.js";
@@ -921,6 +922,150 @@ describe("dpop middleware", () => {
 			expect(res.status).toBe(200);
 			const body = (await res.json()) as { jkt?: string; jti?: string };
 			expect(body.jti).toBe(jti);
+		});
+	});
+
+	describe("jti replay window covers the iat window", () => {
+		const capturingStore = () => {
+			const calls: number[] = [];
+			const store: DPoPNonceStore = {
+				async check(_jti, expiresAt) {
+					calls.push(expiresAt);
+					return true;
+				},
+				async purge() {
+					return 0;
+				},
+			};
+			return { store, calls };
+		};
+
+		it("R1: jtiTtl shorter than iatTolerance still remembers the jti until iat + iatTolerance", async () => {
+			const { store, calls } = capturingStore();
+			const { app } = createApp({ nonceStore: store, jtiTtl: 10_000, iatTolerance: 60 });
+			const iat = nowSeconds();
+			const { jwt } = await makeProof({ iat });
+			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(res.status).toBe(200);
+			// The proof stays acceptable until iat + 60s; forgetting the jti at iat + 10s
+			// would let the same proof be replayed for the remaining 50s.
+			expect(calls).toEqual([(iat + 60) * 1000]);
+		});
+
+		it("R2: a jtiTtl longer than the iat window is used as is", async () => {
+			const { store, calls } = capturingStore();
+			const { app } = createApp({ nonceStore: store, jtiTtl: 300_000, iatTolerance: 60 });
+			const iat = nowSeconds();
+			const { jwt } = await makeProof({ iat });
+			await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(calls).toEqual([iat * 1000 + 300_000]);
+		});
+	});
+
+	describe("DPoPProofError thrown from a handler", () => {
+		it("K1: assertJktBinding in a route answers 401 with WWW-Authenticate through Hono's default error handler", async () => {
+			const app = new Hono();
+			app.use("/api/*", dpop({ nonceStore: memoryNonceStore() }));
+			app.get("/api/me", (c) => {
+				assertJktBinding({ cnf: { jkt: "someone-else" } }, c.get("dpop")?.jkt ?? "");
+				return c.text("ok");
+			});
+			const { jwt } = await makeProof();
+			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(res.status).toBe(401);
+			expect(res.headers.get("Content-Type")).toBe("application/problem+json; charset=utf-8");
+			expect(res.headers.get("WWW-Authenticate")).toMatch(/^DPoP error="invalid_dpop_proof"/);
+			const body = (await res.json()) as { code: string };
+			expect(body.code).toBe("INVALID_DPOP_PROOF");
+		});
+	});
+
+	describe("defaults and messages", () => {
+		it("M-ttl: by default a jti is kept 5 minutes after iat", async () => {
+			const calls: number[] = [];
+			const store: DPoPNonceStore = {
+				async check(_jti, expiresAt) {
+					calls.push(expiresAt);
+					return true;
+				},
+				async purge() {
+					return 0;
+				},
+			};
+			const { app } = createApp({ nonceStore: store });
+			const iat = nowSeconds();
+			const { jwt } = await makeProof({ iat });
+			await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(calls).toEqual([iat * 1000 + 5 * 60_000]);
+		});
+
+		it("M-future: by default an iat beyond the tolerance in the future is refused", async () => {
+			const { app } = createApp();
+			const { jwt } = await makeProof({ iat: nowSeconds() + 120 });
+			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(res.status).toBe(401);
+			expect(((await res.json()) as { detail: string }).detail).toBe(
+				"iat is outside the 60s window",
+			);
+		});
+
+		it("M-missing: a request without DPoP says the header is missing", async () => {
+			const { app } = createApp();
+			const res = await app.request("https://localhost/api/me");
+			expect(((await res.json()) as { detail: string }).detail).toBe("DPoP header is missing");
+		});
+
+		it("M-factory: an unsupported algorithm names itself and the allowed list", () => {
+			expect(() =>
+				dpop({
+					nonceStore: memoryNonceStore(),
+					algorithms: ["EvilAlg" as never],
+				}),
+			).toThrow(
+				"Unsupported algorithm in algorithms option: EvilAlg. Allowed: ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA, Ed25519",
+			);
+		});
+
+		it("M-async-nonce: an async isValid that resolves false is a nonce challenge", async () => {
+			const { app } = createApp({
+				nonceProvider: { issueNonce: async () => "n1", isValid: async () => false },
+			});
+			const { jwt } = await makeProof({ nonce: "n0" });
+			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(res.status).toBe(401);
+			expect(res.headers.get("DPoP-Nonce")).toBe("n1");
+		});
+	});
+
+	describe("Authorization parsing and problem body", () => {
+		const athApp = () => createApp({ requireAccessToken: true }).app;
+
+		it("Z-spaces: several spaces after the scheme are not part of the token", async () => {
+			const { jwt } = await makeProof({ ath: await computeAth("abc") });
+			const res = await athApp().request("https://localhost/api/me", {
+				headers: { DPoP: jwt, Authorization: "DPoP   abc" },
+			});
+			expect(res.status).toBe(200);
+		});
+
+		it("Z-anchor: a scheme that merely ends in dpop is not DPoP", async () => {
+			const { jwt } = await makeProof({ ath: await computeAth("abc") });
+			const res = await athApp().request("https://localhost/api/me", {
+				headers: { DPoP: jwt, Authorization: "NotDPoP abc" },
+			});
+			expect(((await res.json()) as { code: string }).code).toBe("MISSING_ACCESS_TOKEN");
+		});
+
+		it("Z-body: the 401 body holds the RFC 9457 members and code only", async () => {
+			const { app } = createApp();
+			const res = await app.request("https://localhost/api/me");
+			expect(Object.keys(await res.json()).sort()).toEqual([
+				"code",
+				"detail",
+				"status",
+				"title",
+				"type",
+			]);
 		});
 	});
 });

@@ -213,8 +213,9 @@ export function assertAlgMatchesJwk(alg: JwsAlgorithm, jwk: PublicJwk): void {
 		if (jwk.kty !== "RSA") throw new TypeError(`alg ${alg} requires RSA jwk`);
 		return;
 	}
-	// EdDSA (RFC 8037) and Ed25519 (RFC 9758) — both use the same Ed25519 crypto.
-	if (jwk.kty !== "OKP" || jwk.crv !== "Ed25519") {
+	// EdDSA (RFC 8037) and Ed25519 (RFC 9758) — both use the same Ed25519 crypto. An OKP jwk
+	// is always crv Ed25519 here: assertPublicJwk refuses every other curve.
+	if (jwk.kty !== "OKP") {
 		throw new TypeError(`alg ${alg} requires OKP jwk with crv Ed25519`);
 	}
 }

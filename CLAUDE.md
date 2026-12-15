@@ -12,12 +12,17 @@ DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/r
 - `pnpm lint:fix` — Auto-fix lint issues
 - `pnpm format` — Format code
 - `pnpm typecheck` — Type check (tsc --noEmit)
+- `pnpm knip` — Unused files, exports and dependencies
+- `pnpm check:readme` — Type-check every ```ts example in README.md against src/ (globals and stand-ins in scripts/readme-env.d.ts; mark a fence `ts no-check` to skip) and check the README's Hono/Node ranges match package.json
+- `pnpm mutation` — mutator (mizchi/mutator, Vitest, type-checked mutants, needs Node 24+); CI breaks below 95%, the suite is at 100%. Accept only equivalent mutants (`mutator accept <key> --reason`, kept in mutator.accepted.json)
+- `pnpm test:compat` / `pnpm test:attw` / `pnpm test:dist` — after build: consumer types (tests/type-compat), published type resolution, and a real request through the CJS and ESM builds (tests/package)
+- `pnpm bench` — vitest benchmarks (benchmarks/, Vitest 5 `bench` fixture)
 - `pnpm release` — Build + changeset publish
 
 ## Architecture
 
 - `src/middleware.ts` — `dpop()` factory: header presence + size + multi-header guard, parse, signature/claims verification, optional nonce challenge, optional access-token (`ath`) binding, jti replay check, success-path `DPoP-Nonce` echo
-- `src/verify.ts` — Pure proof verification: `parseProof`, `verifyProofSignature`, `verifyProofClaims` (with `htuComparison` + `allowFutureIat`), `computeAth`, `normalizeHtu`
+- `src/verify.ts` — Pure proof verification: `parseProof` (rejects `crit`), `verifyProofSignature` (a jwk Web Crypto refuses is a 401), `verifyProofClaims` (with `htuComparison` + `allowFutureIat`), `computeAth`, `normalizeHtu`
 - `src/jwk.ts` — JWK validation, RFC 7638 thumbprint, WebCrypto algorithm mapping
 - `src/base64url.ts` — `base64urlEncode` / `base64urlDecode` (no-pad)
 - `src/errors.ts` — RFC 9457 Problem Details with `DPoPErrorCode` and RFC 9449 `WWW-Authenticate: DPoP error="..."` headers; `ProblemDetail` carries optional `wwwAuthExtras` and `additionalHeaders` so error constructors (e.g. `useNonce`) can attach `nonce`, `algs`, `DPoP-Nonce`
@@ -25,7 +30,7 @@ DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/r
 - `src/stores/types.ts` — `DPoPNonceStore` interface (`check`, `purge`) and `NonceProvider` interface (`issueNonce`, `isValid`)
 - `src/stores/memory.ts` — In-process replay cache with TTL sweep
 - `src/stores/memory-nonce-provider.ts` — In-process server nonce provider with rotation and previous-nonce grace
-- `src/stores/redis.ts` — Redis-backed `SET NX EX` insert-if-absent. BYO client (ioredis / node-redis / @upstash/redis) via `RedisClientLike`. Native EX expiration → `purge()` is a no-op.
+- `src/stores/redis.ts` — Redis-backed `SET NX EX` insert-if-absent. Takes ioredis (detected by `call()`, SET sent through `call()`), node-redis (`{ NX, EX }`) or @upstash/redis (`{ nx, ex }`) as is; tests/stores/redis-clients.test.ts runs the real clients against an in-process RESP/REST fake. Native EX expiration → `purge()` is a no-op.
 - `src/stores/cloudflare-kv.ts` — Workers KV-backed store. Eventually consistent across POPs; RFC 9449 §11.1 tolerates best-effort enforcement. Optional `raceWindowMs` enables read-back race detection.
 - `src/stores/cloudflare-d1.ts` — D1-backed `INSERT OR IGNORE` on a `jti` PRIMARY KEY. Strong consistency from the SQLite primary. `tableName` is regex-validated to prevent injection. `purge()` deletes rows past `expires_at`.
 - `src/stores/durable-objects.ts` — DO storage-backed store. Per-object single-writer guarantee makes read-then-write atomic. Lazy expiration on read; `purge()` walks `keyPrefix` for cleanup.
@@ -52,7 +57,7 @@ ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA. `none`, `H
 | `nonceStore` | `DPoPNonceStore` | Required. Replay cache for `jti` |
 | `getAccessToken` | `(c: Context) => string \| undefined \| Promise<...>` | Override for `Authorization: DPoP <token>` extraction |
 | `iatTolerance` | `number` (seconds) | Freshness window for `iat` (default: `60`) |
-| `jtiTtl` | `number` (ms) | How long a `jti` is remembered (default: `300000` = 5 min) |
+| `jtiTtl` | `number` (ms) | How long a `jti` is remembered after `iat` (default: `300000` = 5 min); never less than `iatTolerance` |
 | `algorithms` | `string[]` | Allowed `alg` values (default: all supported asymmetric) |
 | `getRequestUrl` | `(c: Context) => string` | Override for reverse-proxy scenarios; default uses `c.req.url` |
 | `requireAccessToken` | `boolean` | Reject when `Authorization: DPoP` missing (default: `false`) |
@@ -78,7 +83,7 @@ ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA. `none`, `H
 ## Decisions
 
 - [ADR-0001: No jose dependency](./docs/adr/0001-no-jose-dependency.md) — Web Crypto only
-- [ADR-0002: RFC 9457 Problem Details](./docs/adr/0002-rfc-9457-problem-details.md) — error format + optional hono-problem-details integration
+- [ADR-0002: RFC 9457 Problem Details](./docs/adr/0002-rfc-9457-problem-details.md) — error format (built-in; the optional hono-problem-details path was removed in 2026-12)
 - [ADR-0003: 401 for all proof failures](./docs/adr/0003-401-for-all-proof-failures.md) — RFC 9449 §7.1 convention
 - [ADR-0004: jti replay via pluggable store](./docs/adr/0004-jti-replay-via-pluggable-store.md) — single-method `check(jti, expiresAt)` interface
 - [ADR-0005: pluggable nonce provider](./docs/adr/0005-pluggable-nonce-provider.md) — `issueNonce` / `isValid` interface with previous-nonce grace

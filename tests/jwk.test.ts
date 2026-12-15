@@ -414,3 +414,62 @@ describe("jwkThumbprint — RFC 7638 §3.1 published vector (boundary T-1e)", ()
 		expect(await jwkThumbprint(jwk)).toBe("NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs");
 	});
 });
+
+describe("jwk — gaps found by mutation testing", () => {
+	it.each([null, "jwk", 1])("K-obj: assertPublicJwk(%j) says the jwk must be an object", (jwk) => {
+		expect(() => assertPublicJwk(jwk)).toThrow("jwk must be an object");
+	});
+
+	it("K-rsa-bits: modulus errors give the size in bits", () => {
+		const n = (bytes: number) => base64urlEncode(new Uint8Array(bytes).fill(1));
+		expect(() => assertPublicJwk({ kty: "RSA", n: n(128), e: "AQAB" })).toThrow(
+			"RSA jwk modulus must be at least 2048 bits; got 1024 bits",
+		);
+		expect(() => assertPublicJwk({ kty: "RSA", n: n(513), e: "AQAB" })).toThrow(
+			"RSA jwk modulus must not exceed 4096 bits; got 4104 bits",
+		);
+	});
+
+	it("K-okp: EdDSA with an EC jwk is refused", async () => {
+		const jwk = await exportPublicJwk((await generateKeyPair("ES256")).publicKey);
+		expect(() => assertAlgMatchesJwk("EdDSA", jwk)).toThrow(/requires OKP jwk/);
+	});
+});
+
+describe("jwkThumbprint — RFC 7638 members per key type", () => {
+	// Naive model: the required members in lexicographic order, SHA-256, base64url.
+	const model = async (members: Record<string, string>) => {
+		const json = `{${Object.keys(members)
+			.sort()
+			.map((k) => `"${k}":"${members[k]}"`)
+			.join(",")}}`;
+		const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json));
+		return base64urlEncode(new Uint8Array(digest));
+	};
+
+	it.each(["ES256", "RS256", "EdDSA"] as const)(
+		"T-model: %s thumbprint matches the model",
+		async (alg) => {
+			const jwk = (await exportPublicJwk((await generateKeyPair(alg)).publicKey)) as Record<
+				string,
+				string
+			>;
+			const required =
+				jwk.kty === "EC"
+					? { crv: jwk.crv, kty: "EC", x: jwk.x, y: jwk.y }
+					: jwk.kty === "RSA"
+						? { e: jwk.e, kty: "RSA", n: jwk.n }
+						: { crv: jwk.crv, kty: "OKP", x: jwk.x };
+			expect(await jwkThumbprint(jwk as never)).toBe(await model(required));
+		},
+	);
+});
+
+describe("importPublicJwk — key handle", () => {
+	it("K-extract: the imported key is not extractable and only verifies", async () => {
+		const jwk = await exportPublicJwk((await generateKeyPair("ES256")).publicKey);
+		const key = await importPublicJwk(jwk, "ES256");
+		expect(key.extractable).toBe(false);
+		expect(key.usages).toEqual(["verify"]);
+	});
+});

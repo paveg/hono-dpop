@@ -37,39 +37,33 @@ function fail(detail: string): never {
 	throw new DPoPProofError(DPoPErrors.invalidProof(detail));
 }
 
+function decodeJsonObject(segment: string, name: string): Record<string, unknown> {
+	let value: unknown;
+	try {
+		value = JSON.parse(base64urlDecodeToString(segment));
+	} catch {
+		fail(`DPoP ${name} section is not valid JSON`);
+	}
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		fail(`DPoP ${name} section is not a JSON object`);
+	}
+	return value as Record<string, unknown>;
+}
+
 export function parseProof(jwt: string, allowed: ReadonlySet<JwsAlgorithm>): ParsedProof {
-	if (typeof jwt !== "string" || jwt.length === 0) fail("DPoP header is missing");
 	const parts = jwt.split(".");
 	if (parts.length !== 3) fail("DPoP header is not a JWT");
 	const [encHeader, encPayload, encSig] = parts;
-
-	let header: unknown;
-	let payload: unknown;
-	try {
-		header = JSON.parse(base64urlDecodeToString(encHeader));
-	} catch {
-		fail("DPoP header section is not valid JSON");
-	}
-	try {
-		payload = JSON.parse(base64urlDecodeToString(encPayload));
-	} catch {
-		fail("DPoP payload section is not valid JSON");
-	}
-	if (!header || typeof header !== "object" || Array.isArray(header)) {
-		fail("DPoP header section is not a JSON object");
-	}
-	if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-		fail("DPoP payload section is not a JSON object");
-	}
-
-	const h = header as Record<string, unknown>;
-	const p = payload as Record<string, unknown>;
+	const h = decodeJsonObject(encHeader, "header");
+	const p = decodeJsonObject(encPayload, "payload");
 
 	if (h.typ !== "dpop+jwt") fail('typ must be "dpop+jwt"');
 	if (typeof h.alg !== "string") fail("alg must be a string");
 	if (!isSupportedAlgorithm(h.alg)) fail(`unsupported alg: ${h.alg}`);
 	if (!allowed.has(h.alg)) fail(`alg "${h.alg}" is not in the allowed set`);
-	if (!h.jwk || typeof h.jwk !== "object") fail("jwk header is missing");
+	// RFC 7515 §4.1.11: a recipient MUST reject a JWS whose crit lists an extension
+	// it does not understand. This verifier understands none, and an empty crit is invalid.
+	if (h.crit !== undefined) fail("crit header parameters are not supported");
 
 	let jwk: PublicJwk;
 	try {
@@ -182,7 +176,14 @@ export async function verifyProofSignature(parsed: ParsedProof): Promise<void> {
 	const [encHeader, encPayload, encSig] = parsed.raw.split(".");
 	const signingInput = encoder.encode(`${encHeader}.${encPayload}`);
 	const signature = base64urlDecode(encSig);
-	const key = await importPublicJwk(parsed.header.jwk, parsed.header.alg);
+	let key: CryptoKey;
+	try {
+		key = await importPublicJwk(parsed.header.jwk, parsed.header.alg);
+	} catch {
+		// WebCrypto refuses keys the shape checks let through (a point off the curve, a
+		// jwk.alg or jwk.use that disagrees): the proof is invalid, not a server error.
+		fail("jwk could not be imported");
+	}
 	const ok = await crypto.subtle.verify(
 		verifyParamsFor(parsed.header.alg),
 		key,
@@ -197,33 +198,4 @@ export async function verifyProofSignature(parsed: ParsedProof): Promise<void> {
 export async function computeAth(accessToken: string): Promise<string> {
 	const digest = await crypto.subtle.digest("SHA-256", encoder.encode(accessToken));
 	return base64urlEncode(new Uint8Array(digest));
-}
-
-/**
- * Constant-time string comparison to avoid timing leaks on ath comparisons.
- *
- * Length-tolerant: rather than early-returning on `a.length !== b.length` (which
- * leaks length information via timing), we mix the length difference into the
- * accumulated diff and walk the longer input to its end. Iteration count is
- * proportional to `max(|a|, |b|)`, not `min`, so an attacker cannot infer the
- * shorter side's length by measuring how long the comparison takes. Observable
- * behavior (true/false return) is unchanged.
- */
-export function timingSafeEqual(a: string, b: string): boolean {
-	const aBytes = encoder.encode(a);
-	const bBytes = encoder.encode(b);
-	let diff = aBytes.length ^ bBytes.length;
-	const minLen = Math.min(aBytes.length, bBytes.length);
-	for (let i = 0; i < minLen; i++) {
-		diff |= aBytes[i] ^ bBytes[i];
-	}
-	// Touch the longer side's remaining bytes so iteration time is bounded by
-	// max(|a|, |b|). The OR with the byte value also guarantees diff stays
-	// nonzero when the longer side has any non-NUL trailing byte (the length
-	// XOR above already ensures nonzero diff for unequal lengths regardless).
-	const longer = aBytes.length > bBytes.length ? aBytes : bBytes;
-	for (let i = minLen; i < longer.length; i++) {
-		diff |= longer[i];
-	}
-	return diff === 0;
 }

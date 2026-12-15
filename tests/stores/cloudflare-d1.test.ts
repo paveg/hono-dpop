@@ -232,3 +232,41 @@ describe("d1Store", () => {
 		});
 	});
 });
+
+describe("d1Store — the table exists before any query", () => {
+	// A D1 stand-in whose CREATE TABLE completes a few ticks later; INSERT and DELETE record
+	// whether the table already existed when they ran.
+	const slowCreateD1 = () => {
+		let created = false;
+		const seen: string[] = [];
+		const statement = (sql: string) => {
+			const stmt = {
+				bind: () => stmt,
+				run: async () => {
+					if (sql.startsWith("CREATE TABLE")) {
+						for (let i = 0; i < 5; i++) await Promise.resolve();
+						created = true;
+						return { success: true, meta: { changes: 0 } };
+					}
+					seen.push(`${sql.split(" ")[0]}:${created ? "after" : "before"}`);
+					return { success: true, meta: { changes: 1 } };
+				},
+				first: async () => null,
+			};
+			return stmt;
+		};
+		return { db: { prepare: statement }, seen };
+	};
+
+	it("T-check: check() waits for CREATE TABLE before INSERT", async () => {
+		const { db, seen } = slowCreateD1();
+		await d1Store({ database: db }).check("a", 1);
+		expect(seen).toEqual(["INSERT:after"]);
+	});
+
+	it("T-purge: purge() waits for CREATE TABLE before DELETE", async () => {
+		const { db, seen } = slowCreateD1();
+		await d1Store({ database: db }).purge();
+		expect(seen).toEqual(["DELETE:after"]);
+	});
+});

@@ -204,3 +204,31 @@ describe("memoryNonceStore", () => {
 		});
 	});
 });
+
+describe("memoryNonceStore — sweep boundaries", () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it("S-exp: an entry is swept at exactly its expiresAt", async () => {
+		const store = memoryNonceStore({ sweepInterval: 0 });
+		await store.check("a", Date.now() + 1000);
+		vi.advanceTimersByTime(1000);
+		await store.check("b", Date.now() + 1000);
+		expect(store.size).toBe(1);
+	});
+
+	it("S-interval: a sweep runs once exactly sweepInterval has passed", async () => {
+		const store = memoryNonceStore({ sweepInterval: 1000 });
+		await store.check("a", Date.now() + 500);
+		vi.advanceTimersByTime(1000);
+		await store.check("b", Date.now() + 500);
+		expect(store.size).toBe(1);
+	});
+
+	it("S-purge: purge() removes an entry at exactly its expiresAt", async () => {
+		const store = memoryNonceStore();
+		await store.check("a", Date.now() + 1000);
+		vi.advanceTimersByTime(1000);
+		expect(await store.purge()).toBe(1);
+	});
+});

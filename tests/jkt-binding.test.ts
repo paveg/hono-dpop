@@ -136,3 +136,16 @@ describe("verifyJktBinding ⇔ assertJktBinding consistency", () => {
 		});
 	}
 });
+
+describe("verifyJktBinding — called from JavaScript without a proof", () => {
+	it("J-undef: a token without cnf.jkt does not bind to an undefined thumbprint", () => {
+		// e.g. verifyJktBinding(claims, c.get("dpop")?.jkt) on a route the middleware skipped
+		expect(verifyJktBinding({}, undefined as unknown as string)).toBe(false);
+	});
+
+	it("J-msg: assertJktBinding names the mismatch", () => {
+		expect(() => assertJktBinding({ cnf: { jkt: "a" } }, "b")).toThrow(
+			"access token cnf.jkt does not match DPoP proof thumbprint",
+		);
+	});
+});

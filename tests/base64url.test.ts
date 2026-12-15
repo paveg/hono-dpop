@@ -150,3 +150,23 @@ describe("base64urlDecodeToString — invalid UTF-8 (boundary)", () => {
 		expect(base64urlDecodeToString(encoded)).toBe("héllo");
 	});
 });
+
+describe("base64urlDecode — errors and lengths", () => {
+	it("B-msg: names the problem for characters outside the alphabet", () => {
+		expect(() => base64urlDecode("a+b")).toThrow("invalid base64url");
+	});
+
+	it.each([
+		["", []],
+		["AA", [0]],
+		["AAA", [0, 0]],
+		["AAAA", [0, 0, 0]],
+		["_w", [255]],
+	])("B-len: %s decodes to %j without padding", (input, bytes) => {
+		expect([...base64urlDecode(input)]).toEqual(bytes);
+	});
+
+	it("B-4n1: a length of 4n + 1 is not base64", () => {
+		expect(() => base64urlDecode("AAAAA")).toThrow();
+	});
+});

@@ -17,6 +17,7 @@ import type {
 	DurableObjectStorageLike,
 	DurableObjectStoreOptions,
 	EcPublicJwk,
+	IORedisClientLike,
 	JwsAlgorithm,
 	KVNamespaceLike,
 	KVStoreOptions,
@@ -29,8 +30,11 @@ import type {
 	ProblemResponseExtras,
 	PublicJwk,
 	RedisClientLike,
+	RedisStoreClient,
+	RedisStoreClientOptions,
 	RedisStoreOptions,
 	RsaPublicJwk,
+	UpstashRedisClientLike,
 } from "../../dist/index.js";
 import {
 	assertJktBinding,
@@ -95,6 +99,9 @@ type _Verified = DPoPVerifiedProof;
 
 // Store factories — each returns the shared NonceStore interface
 const _redis: DPoPNonceStore = redisStore(_redisOpts);
+const _ioredisClient: RedisStoreClient = {} as IORedisClientLike;
+const _upstashOpts: RedisStoreClientOptions = { client: {} as UpstashRedisClientLike };
+const _redisAny: DPoPNonceStore = redisStore(_upstashOpts);
 const _kv: DPoPNonceStore = kvStore(_kvOpts);
 const _d1: DPoPNonceStore = d1Store(_d1Opts);
 const _do: DPoPNonceStore = durableObjectStore(_doOpts);
@@ -125,6 +132,8 @@ void _code;
 void _stmt;
 void _mw;
 void _redis;
+void _ioredisClient;
+void _redisAny;
 void _kv;
 void _d1;
 void _do;

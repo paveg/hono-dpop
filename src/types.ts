@@ -28,7 +28,10 @@ export interface DPoPOptions {
 	algorithms?: readonly JwsAlgorithm[];
 	/** Allowed clock skew on `iat` in seconds (default: 60). */
 	iatTolerance?: number;
-	/** How long a `jti` is remembered, in milliseconds (default: 5 minutes). */
+	/**
+	 * How long a `jti` is remembered after `iat`, in milliseconds (default: 5 minutes).
+	 * Never shorter than `iatTolerance`: a jti is kept while its proof is still acceptable.
+	 */
 	jtiTtl?: number;
 	/**
 	 * Override request URL extraction. Default: `c.req.url`.
