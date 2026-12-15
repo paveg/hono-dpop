@@ -10,3 +10,5 @@ No breaking changes. Fixes in proof verification and the Redis store:
 - A proof whose `jwk` Web Crypto refuses to import (a point off the curve, a `jwk.alg` or `use` that disagrees) is now a 401 `invalid_dpop_proof` instead of a 500.
 - A proof with a `crit` header is rejected (RFC 7515 §4.1.11).
 - `DPoPProofError` has `getResponse()`, so `assertJktBinding` thrown in a route answers 401 with `WWW-Authenticate` through Hono's default error handler instead of 500.
+- The built-in error body (used without hono-problem-details) now holds only `type`, `title`, `status`, `detail` and `code`, the same as with hono-problem-details. `wwwAuthError`, `wwwAuthExtras` and `additionalHeaders` were already sent as headers.
+- The npm package no longer ships source maps, like hono.

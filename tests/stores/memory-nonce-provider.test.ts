@@ -159,3 +159,25 @@ describe("memoryNonceProvider", () => {
 		});
 	});
 });
+
+describe("memoryNonceProvider — gaps found by mutation testing", () => {
+	it("N-default: rotates after 5 minutes by default", async () => {
+		let now = 0;
+		const provider = memoryNonceProvider({ clock: () => now });
+		const first = await provider.issueNonce(fakeCtx);
+		now = 5 * 60_000 - 1;
+		expect(await provider.issueNonce(fakeCtx)).toBe(first);
+		now = 5 * 60_000;
+		expect(await provider.issueNonce(fakeCtx)).not.toBe(first);
+	});
+
+	it("N-valid-rotates: isValid alone rotates, so a nonce two rotations old is refused", async () => {
+		let now = 0;
+		const provider = memoryNonceProvider({ rotateAfter: 1000, clock: () => now });
+		const first = await provider.issueNonce(fakeCtx);
+		now = 1000;
+		expect(await provider.isValid(first, fakeCtx)).toBe(true); // now the previous nonce
+		now = 2000;
+		expect(await provider.isValid(first, fakeCtx)).toBe(false);
+	});
+});

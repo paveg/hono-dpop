@@ -245,3 +245,23 @@ describe("kvStore", () => {
 		});
 	});
 });
+
+describe("kvStore — race window", () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it("W-wait: the read-back happens raceWindowMs after the put", async () => {
+		const kv = createMockKV();
+		const reads: number[] = [];
+		const get = kv.get.bind(kv);
+		kv.get = async (key) => {
+			reads.push(Date.now());
+			return get(key);
+		};
+		const start = Date.now();
+		const pending = kvStore({ namespace: kv, raceWindowMs: 100 }).check("a", start + 60_000);
+		await vi.advanceTimersByTimeAsync(100);
+		expect(await pending).toBe(true);
+		expect(reads).toEqual([start, start + 100]);
+	});
+});

@@ -199,7 +199,7 @@ describe.each(clients)("redisStore with $name", ({ connect }) => {
 	it("RC2: check() sends the remaining window as Redis EX under the key prefix", async () => {
 		const store = redisStore({ client, keyPrefix: "p:" });
 		await store.check("a", Date.now() + 120_000);
-		expect(data.get("p:a")?.ttl).toBe(120);
+		expect(data.get("p:a")).toEqual({ value: "1", ttl: 120 });
 	});
 
 	it("RC3: the middleware rejects the same proof sent twice", async () => {

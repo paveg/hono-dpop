@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
 	clampHttpStatus,
 	DPoPErrors,
@@ -81,15 +81,6 @@ describe("problemResponse", () => {
 		expect(res.status).toBe(401);
 		expect(res.headers.get("Content-Type")).toContain("application/problem+json");
 		expect(res.headers.get("WWW-Authenticate")).toBe('DPoP error="invalid_dpop_proof"');
-	});
-
-	it("falls back to 500 when JSON.stringify throws", () => {
-		vi.spyOn(JSON, "stringify").mockImplementationOnce(() => {
-			throw new TypeError("circular");
-		});
-		const res = problemResponse(DPoPErrors.invalidProof("x"));
-		expect(res.status).toBe(500);
-		vi.restoreAllMocks();
 	});
 
 	it("clamps out-of-range status", () => {
@@ -408,5 +399,37 @@ describe("problemResponse — merge precedence", () => {
 		const value = res.headers.get("DPoP-Nonce");
 		expect(value).toBe("abc");
 		expect(value).not.toContain(",");
+	});
+});
+
+describe("error details (what clients and logs read)", () => {
+	it("E-det: each factory carries its fixed detail", () => {
+		expect(DPoPErrors.missingAccessToken().detail).toBe(
+			"Authorization: DPoP <token> header is required",
+		);
+		expect(DPoPErrors.athMismatch().detail).toBe(
+			"The DPoP proof's ath claim does not match the access token",
+		);
+		expect(DPoPErrors.jtiReplay().detail).toBe("The jti has been used within the replay window");
+		expect(DPoPErrors.useNonce("n").detail).toBe(
+			"Resource server requires a server-issued nonce in the DPoP proof",
+		);
+	});
+
+	it("E-body: the body holds the RFC 9457 members and code, nothing internal", async () => {
+		const res = problemResponse(DPoPErrors.useNonce("n"));
+		expect(await res.json()).toEqual({
+			type: "https://hono-dpop.dev/errors/use-nonce",
+			title: "DPoP nonce required",
+			status: 401,
+			detail: "Resource server requires a server-issued nonce in the DPoP proof",
+			code: "USE_NONCE",
+		});
+	});
+	it("E-resp: DPoPProofError.getResponse() is the problem's 401 response", async () => {
+		const res = new DPoPProofError(DPoPErrors.jtiReplay()).getResponse();
+		expect(res.status).toBe(401);
+		expect(res.headers.get("WWW-Authenticate")).toBe('DPoP error="invalid_dpop_proof"');
+		expect(((await res.json()) as { code: string }).code).toBe("JTI_REPLAY");
 	});
 });

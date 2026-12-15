@@ -20,7 +20,6 @@ import {
 	normalizeHtu,
 	type ParsedProof,
 	parseProof,
-	timingSafeEqual,
 	verifyProofClaims,
 	verifyProofSignature,
 } from "./verify.js";
@@ -32,9 +31,8 @@ const DEFAULT_MAX_ACCESS_TOKEN_SIZE = 4096;
 const DPOP_HEADER = "DPoP";
 const DPOP_NONCE_HEADER = "DPoP-Nonce";
 const AUTHORIZATION_HEADER = "Authorization";
-// RFC 7235 §2.1: scheme names are case-insensitive. We compare against the
-// lowercase form so `DPoP`, `dpop`, and `Dpop` all match.
-const DPOP_AUTH_SCHEME = "dpop";
+// `DPoP <token>`, scheme in any case, one or more spaces before the token.
+const DPOP_AUTHORIZATION = /^dpop +(.+)/i;
 
 const sizingEncoder = new TextEncoder();
 
@@ -100,10 +98,8 @@ export function dpop(options: DPoPOptions) {
 		// `Authorization: DPoP ...` value during ath verification before being
 		// rejected. Bounded DoS — fail fast on size first.
 		const accessToken = await resolveAccessToken(c, getAccessToken);
-		if (
-			accessToken !== undefined &&
-			sizingEncoder.encode(accessToken).length > maxAccessTokenSize
-		) {
+		// encode(undefined) is empty, so a missing token always passes this check.
+		if (sizingEncoder.encode(accessToken).length > maxAccessTokenSize) {
 			return errorResponse(
 				DPoPErrors.invalidProof(`access token exceeds ${maxAccessTokenSize} bytes`),
 			);
@@ -159,8 +155,9 @@ export function dpop(options: DPoPOptions) {
 					DPoPErrors.invalidProof("ath claim is required when an access token is presented"),
 				);
 			}
-			const expected = await computeAth(accessToken);
-			if (!timingSafeEqual(expected, parsed.payload.ath)) {
+			// A plain comparison is enough: both sides are public (the client sent the token
+			// and the ath), so the comparison time reveals nothing the caller does not know.
+			if ((await computeAth(accessToken)) !== parsed.payload.ath) {
 				return errorResponse(DPoPErrors.athMismatch());
 			}
 		}
@@ -205,22 +202,9 @@ async function resolveAccessToken(
 	override?: DPoPOptions["getAccessToken"],
 ): Promise<string | undefined> {
 	if (override) return override(c);
-	const auth = c.req.header(AUTHORIZATION_HEADER);
-	if (!auth) return undefined;
-	// RFC 7235 §2.1: authentication scheme names are case-insensitive. Match on
-	// the lowercase scheme prefix but slice from the original to preserve the
-	// token bytes (the token after the scheme is opaque and case-sensitive).
-	const space = auth.indexOf(" ");
-	if (space < 0) return undefined;
-	if (auth.slice(0, space).toLowerCase() !== DPOP_AUTH_SCHEME) return undefined;
-	// trim() handles the "DPoP   token" (extra interior whitespace) case.
-	// A whitespace-only-after-the-scheme token (e.g. "DPoP    ") cannot reach
-	// this line on the platforms we target: the WHATWG fetch Headers API trims
-	// trailing whitespace from header values before middleware sees them, so
-	// `auth.indexOf(" ")` returns -1 and we exit earlier. The trim here is a
-	// belt-and-braces for proxies that preserve interior whitespace before the
-	// first non-space token byte.
-	return auth.slice(space + 1).trim();
+	// RFC 7235 §2.1: the scheme is case-insensitive; the token after it is opaque and kept
+	// as sent. Headers arrive with surrounding whitespace trimmed, so "DPoP   " is just "DPoP".
+	return c.req.header(AUTHORIZATION_HEADER)?.match(DPOP_AUTHORIZATION)?.[1];
 }
 
 async function respondWithProblem(

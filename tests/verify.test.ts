@@ -6,7 +6,6 @@ import {
 	computeAth,
 	normalizeHtu,
 	parseProof,
-	timingSafeEqual,
 	verifyProofClaims,
 	verifyProofSignature,
 } from "../src/verify.js";
@@ -110,7 +109,7 @@ describe("parseProof — header failures", () => {
 	it("rejects missing jwk", () => {
 		const headerB64 = base64urlEncode(JSON.stringify({ typ: "dpop+jwt", alg: "ES256" }));
 		const jwt = `${headerB64}.${base64urlEncode('{"jti":"a","htm":"GET","htu":"https://x","iat":0}')}.x`;
-		expect(() => parseProof(jwt, ALL)).toThrow(/jwk header is missing/);
+		expect(() => parseProof(jwt, ALL)).toThrow(/jwk must be an object/);
 	});
 
 	it("rejects alg/jwk mismatch", () => {
@@ -415,7 +414,7 @@ describe("verifyProofClaims — iat windows", () => {
 });
 
 describe("verifyProofSignature", () => {
-	const ALGS_TO_TEST = ["ES256", "ES384", "ES512", "RS256", "PS256", "EdDSA"] as const;
+	const ALGS_TO_TEST = SUPPORTED_ALGORITHMS;
 
 	it.each(ALGS_TO_TEST)("verifies a valid %s proof", async (alg) => {
 		const keyPair = await generateKeyPair(alg);
@@ -456,34 +455,6 @@ describe("computeAth", () => {
 
 	it("differs for different tokens", async () => {
 		expect(await computeAth("a")).not.toBe(await computeAth("b"));
-	});
-});
-
-describe("timingSafeEqual", () => {
-	it("returns true for equal", () => {
-		expect(timingSafeEqual("abc", "abc")).toBe(true);
-		expect(timingSafeEqual("", "")).toBe(true);
-	});
-
-	it("returns false for different content of same length", () => {
-		expect(timingSafeEqual("abc", "abd")).toBe(false);
-	});
-
-	it("returns false for different lengths", () => {
-		expect(timingSafeEqual("abc", "ab")).toBe(false);
-	});
-
-	it("returns false for length mismatch (b longer)", () => {
-		expect(timingSafeEqual("abc", "abcd")).toBe(false);
-	});
-
-	it("returns false for length mismatch (a longer)", () => {
-		expect(timingSafeEqual("abcd", "abc")).toBe(false);
-	});
-
-	it("returns false for empty vs non-empty", () => {
-		expect(timingSafeEqual("", "x")).toBe(false);
-		expect(timingSafeEqual("x", "")).toBe(false);
 	});
 });
 
@@ -690,21 +661,6 @@ describe("parseProof — payload base64url valid but JSON invalid", () => {
 	});
 });
 
-describe("timingSafeEqual — additional UTF-8 boundaries", () => {
-	it("returns true for identical 4-byte UTF-8 sequence (😀)", () => {
-		expect(timingSafeEqual("😀", "😀")).toBe(true);
-	});
-
-	it("returns false for two different 4-byte UTF-8 emoji (😀 vs 🚀)", () => {
-		expect(timingSafeEqual("😀", "🚀")).toBe(false);
-	});
-
-	it("returns true for identical 2-byte UTF-8 sequence (ÿ)", () => {
-		// 'ÿ' (U+00FF) encodes to two UTF-8 bytes [0xC3, 0xBF].
-		expect(timingSafeEqual("ÿ", "ÿ")).toBe(true);
-	});
-});
-
 describe("computeAth — empty input boundary", () => {
 	it("returns the SHA-256 base64url digest of the empty string", async () => {
 		// SHA-256("") = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
@@ -862,5 +818,31 @@ describe("verifyProofSignature — jwk WebCrypto refuses", () => {
 		expect(err).toBeInstanceOf(DPoPProofError);
 		expect((err as DPoPProofError).problem.code).toBe("INVALID_DPOP_PROOF");
 		expect((err as DPoPProofError).message).toMatch(/jwk/);
+	});
+});
+
+describe("parseProof — section shapes", () => {
+	const enc = (v: unknown) => base64urlEncode(JSON.stringify(v));
+	const header = {
+		typ: "dpop+jwt",
+		alg: "ES256",
+		jwk: { kty: "EC", crv: "P-256", x: "x", y: "y" },
+	};
+	const payload = { jti: "a", htm: "GET", htu: "https://x", iat: 0 };
+
+	it.each([null, 1, true, "s", []])("V-shape: header %j is not a JSON object", (value) => {
+		expect(() => parseProof(`${enc(value)}.${enc(payload)}.AA`, ALL)).toThrow(
+			"DPoP header section is not a JSON object",
+		);
+	});
+
+	it.each([null, 1, true, "s", []])("V-shape: payload %j is not a JSON object", (value) => {
+		expect(() => parseProof(`${enc(header)}.${enc(value)}.AA`, ALL)).toThrow(
+			"DPoP payload section is not a JSON object",
+		);
+	});
+
+	it("V-url: an unparseable htu names the problem", () => {
+		expect(() => normalizeHtu("not a url")).toThrow("URL is not parseable");
 	});
 });

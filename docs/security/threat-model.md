@@ -15,7 +15,7 @@ The middleware is a **resource-server-side** DPoP verifier (RFC 9449). It does n
 | 5 | Submit a weak / symmetric / `none` algorithm | Reject anything outside the asymmetric whitelist | `SUPPORTED_ALGORITHMS` in `src/jwk.ts` lists only asymmetric algs; `parseProof` rejects unknown `alg` | — |
 | 6 | Tamper with `htu` or `htm` to redirect a captured proof | `htu`/`htm` claims must match the request | `verifyProofClaims` compares against `c.req.method` and `c.req.url` | Provide an external URL via `getRequestUrl` if behind a reverse proxy that rewrites the URL |
 | 7 | Replay a stale proof signed long ago | `iat` freshness window | `iatTolerance` (default 60 s) in `verifyProofClaims` | Tune for the tightest tolerance your clients can sustain |
-| 8 | Bind a proof to one access token, present another | `ath` claim = SHA-256(access token) | `computeAth` + `timingSafeEqual` in `src/middleware.ts` when an access token is presented | Decide whether `requireAccessToken: true` is appropriate for the route |
+| 8 | Bind a proof to one access token, present another | `ath` claim = SHA-256(access token) | `computeAth` in `src/middleware.ts` when an access token is presented | Decide whether `requireAccessToken: true` is appropriate for the route |
 | 9 | Smuggle a private key in the proof header | Proof must carry only the public jwk | `assertPublicJwk` rejects any of `d, p, q, dp, dq, qi, oth, k` | — |
 | 10 | DoS via huge `DPoP` header or access token | — (gap) | `maxProofSize` (default 8192) + `maxAccessTokenSize` (default 4096) bound input before any decode | Tune the limits if your tokens are larger than 4 KB |
 | 11 | MitM token / proof capture in transit | TLS | Out of scope | Use TLS 1.3 |
@@ -46,7 +46,7 @@ Before the threat-by-threat sections, here is the full pipeline as it appears in
 | `verifyProofSignature` | `crypto.subtle.verify` | signature does not verify against the embedded jwk |
 | Nonce challenge (when `nonceProvider` set) | `nonceProvider.isValid` | missing or invalid `nonce` claim — emits `use_dpop_nonce` 401 with a fresh `DPoP-Nonce` header. Constant-time wrt missing-vs-invalid |
 | Access-token presence | `requireAccessToken` | option set and `Authorization: DPoP` missing |
-| `ath` matching | `computeAth` + `timingSafeEqual` | access token presented but proof has no `ath`, or `ath` does not match `SHA-256(token)` |
+| `ath` matching | `computeAth` | access token presented but proof has no `ath`, or `ath` does not match `SHA-256(token)` |
 | `nonceStore.check` | `src/middleware.ts` | `jti` already recorded within its expiry |
 
 Every one of these returns 401 with `WWW-Authenticate: DPoP error="..."`. See ADR-0003 for why 401 and not 400.
@@ -142,13 +142,7 @@ Even with `jkt` binding (#2), an attacker who steals one access token and is som
 
 **Defense.** The optional `ath` claim is the SHA-256 of the access token. Including it ties the proof to a specific token at signing time.
 
-**Enforcement.** When `Authorization: DPoP <token>` is present (or a custom `getAccessToken` returns one), the middleware computes `expected = SHA-256(token)` (`computeAth` in `src/verify.ts`, base64url-no-pad) and compares it against `parsed.payload.ath` using a constant-time check (`timingSafeEqual`):
-
-```ts
-let diff = 0;
-for (let i = 0; i < aBytes.length; i++) diff |= aBytes[i] ^ bBytes[i];
-return diff === 0;
-```
+**Enforcement.** When `Authorization: DPoP <token>` is present (or a custom `getAccessToken` returns one), the middleware computes `expected = SHA-256(token)` (`computeAth` in `src/verify.ts`, base64url-no-pad) and compares it against `parsed.payload.ath`. The comparison is a plain `!==`: both sides are public (the client sent the token and the proof), so its timing reveals nothing the caller does not already know.
 
 A mismatch returns 401 with `error="invalid_token"` and code `ATH_MISMATCH`. Critically, when an access token is presented but the proof has **no** `ath` claim at all, that is also rejected (the proof must commit to the token it accompanies).
 

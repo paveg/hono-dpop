@@ -54,26 +54,18 @@ export interface ProblemResponseExtras {
 }
 
 export function problemResponse(problem: ProblemDetail, extras?: ProblemResponseExtras): Response {
-	let body: string;
-	let status: number;
-	try {
-		body = JSON.stringify(problem);
-		status = clampHttpStatus(problem.status);
-	} catch {
-		body = '{"title":"Internal Server Error","status":500}';
-		status = 500;
-	}
+	// Only the RFC 9457 members and `code` go in the body; wwwAuthError, wwwAuthExtras and
+	// additionalHeaders become headers below.
+	const { type, title, status, detail, code } = problem;
+	const body = JSON.stringify({ type, title, status, detail, code });
 	const mergedAuthExtras = { ...problem.wwwAuthExtras, ...extras?.wwwAuthExtras };
 	const headers: Record<string, string> = {
 		"Content-Type": PROBLEM_CONTENT_TYPE,
-		"WWW-Authenticate": wwwAuthenticateHeader(
-			problem.wwwAuthError,
-			Object.keys(mergedAuthExtras).length > 0 ? mergedAuthExtras : undefined,
-		),
+		"WWW-Authenticate": wwwAuthenticateHeader(problem.wwwAuthError, mergedAuthExtras),
 		...problem.additionalHeaders,
 		...extras?.extraHeaders,
 	};
-	return new Response(body, { status, headers });
+	return new Response(body, { status: clampHttpStatus(status), headers });
 }
 
 /** Thrown by verification helpers; carries the ProblemDetail that should be sent to the client. */
