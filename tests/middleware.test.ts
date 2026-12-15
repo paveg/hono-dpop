@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { base64urlEncode } from "../src/base64url.js";
 import { assertJktBinding } from "../src/jkt-binding.js";
 import { dpop } from "../src/middleware.js";
@@ -940,25 +940,29 @@ describe("dpop middleware", () => {
 			return { store, calls };
 		};
 
-		it("R1: jtiTtl shorter than iatTolerance still remembers the jti until iat + iatTolerance", async () => {
+		it("R1: jtiTtl shorter than iatTolerance still remembers the jti until the end of second iat + iatTolerance", async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
 			const { store, calls } = capturingStore();
 			const { app } = createApp({ nonceStore: store, jtiTtl: 10_000, iatTolerance: 60 });
 			const iat = nowSeconds();
 			const { jwt } = await makeProof({ iat });
 			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
 			expect(res.status).toBe(200);
-			// The proof stays acceptable until iat + 60s; forgetting the jti at iat + 10s
-			// would let the same proof be replayed for the remaining 50s.
-			expect(calls).toEqual([(iat + 60) * 1000]);
+			// The proof stays acceptable through second iat + 60; forgetting the jti at
+			// iat + 10s would let the same proof be replayed for the remaining 51s.
+			expect(calls).toEqual([(iat + 61) * 1000]);
+			vi.useRealTimers();
 		});
 
 		it("R2: a jtiTtl longer than the iat window is used as is", async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
 			const { store, calls } = capturingStore();
 			const { app } = createApp({ nonceStore: store, jtiTtl: 300_000, iatTolerance: 60 });
 			const iat = nowSeconds();
 			const { jwt } = await makeProof({ iat });
 			await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
 			expect(calls).toEqual([iat * 1000 + 300_000]);
+			vi.useRealTimers();
 		});
 	});
 

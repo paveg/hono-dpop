@@ -35,14 +35,17 @@ Only then does your handler run, with the verified proof on `c.get("dpop")`. Eve
 
 ## Stores
 
-A store keeps each `jti` until `max(iat + jtiTtl, iat + iatTolerance)`, the time after which the
-proof would be refused anyway.
+A store keeps each `jti` until `max(iat + jtiTtl, iat + iatTolerance + 1s)`, the time after which
+the proof would be refused anyway (freshness compares whole seconds). The time left is measured on
+the `clock` option and handed to the store as a wall-clock (`Date.now()`) expiry, so a skewed
+`clock` does not shorten or lengthen it.
 
 ### Memory
 
 For development and single-instance servers. It sweeps expired entries at most every
-`sweepInterval` and evicts the oldest entry past `maxSize`. An evicted `jti` can be replayed, so keep
-`maxSize` above your peak requests per `jtiTtl`.
+`sweepInterval`. When it holds `maxSize` entries it sweeps at once, and if every entry is still
+live it refuses new proofs (`jti_replay` 401) rather than forget one, which would allow a replay.
+Keep `maxSize` above your peak requests per `jtiTtl`.
 
 ```ts
 import { memoryNonceStore } from "hono-dpop/stores/memory";

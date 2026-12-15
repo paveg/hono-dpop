@@ -89,6 +89,11 @@ export function assertPublicJwk(jwk: unknown): asserts jwk is PublicJwk {
 			} catch {
 				throw new TypeError("RSA jwk has malformed n (not valid base64url)");
 			}
+			// RFC 7518 §6.3.1.1: n carries no leading zero octets. Padding would let a short
+			// modulus pass the byte-length floor below (and crash RSA-PSS verify).
+			if (nBytes[0] === 0) {
+				throw new TypeError("RSA jwk modulus must not have leading zero octets");
+			}
 			// RSA modulus length policy:
 			//   < 256 bytes (2048 bits): cryptographically weak — reject.
 			//   > 512 bytes (4096 bits): excessive — DoS amplification via slow verify.

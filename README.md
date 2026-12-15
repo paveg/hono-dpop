@@ -132,7 +132,7 @@ Each store's options, purging and writing your own store: [guide](docs/guide.md#
 | `maxProofSize` / `maxAccessTokenSize` | `8192` / `4096` | Byte limits checked before any decoding |
 | `htuComparison` | `"strict"` | `"trailing-slash-insensitive"` ignores a trailing `/` |
 | `allowFutureIat` | `false` | Accept an `iat` ahead of the server clock |
-| `clock` | `Date.now` | Milliseconds clock, for tests |
+| `clock` | `Date.now` | Milliseconds clock, for tests or clock-skew compensation |
 
 Every option with an example: [guide](docs/guide.md#options-in-detail).
 

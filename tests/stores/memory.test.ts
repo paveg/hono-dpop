@@ -24,15 +24,36 @@ describe("memoryNonceStore", () => {
 		expect(await store.check("a", Date.now() + 1000)).toBe(true);
 	});
 
-	it("FIFO eviction at maxSize", async () => {
+	it("at maxSize, refuses new jtis while every entry is live", async () => {
 		const store = memoryNonceStore({ maxSize: 2 });
 		const exp = Date.now() + 60_000;
 		await store.check("a", exp);
 		await store.check("b", exp);
-		await store.check("c", exp);
+		expect(await store.check("c", exp)).toBe(false);
 		expect(store.size).toBe(2);
-		// "a" was oldest, evicted; can be re-acquired
-		expect(await store.check("a", exp)).toBe(true);
+		// "a" was not forgotten, so its replay is still refused
+		expect(await store.check("a", exp)).toBe(false);
+	});
+
+	it("at maxSize, sweeps expired entries at once to make room", async () => {
+		vi.useFakeTimers();
+		const store = memoryNonceStore({ maxSize: 2, sweepInterval: Number.POSITIVE_INFINITY });
+		await store.check("a", Date.now() + 1000);
+		await store.check("b", Date.now() + 60_000);
+		vi.advanceTimersByTime(1000);
+		expect(await store.check("c", Date.now() + 60_000)).toBe(true);
+		expect(store.size).toBe(2);
+		expect(await store.check("b", Date.now() + 60_000)).toBe(false);
+		vi.useRealTimers();
+	});
+
+	it("at maxSize, an expired jti can be reused without a sweep", async () => {
+		vi.useFakeTimers();
+		const store = memoryNonceStore({ maxSize: 1, sweepInterval: Number.POSITIVE_INFINITY });
+		await store.check("a", Date.now() + 1000);
+		vi.advanceTimersByTime(1000);
+		expect(await store.check("a", Date.now() + 1000)).toBe(true);
+		vi.useRealTimers();
 	});
 
 	it("size exposes current entry count", async () => {
@@ -151,14 +172,13 @@ describe("memoryNonceStore", () => {
 			expect(await store.check("a", Date.now() + 5000)).toBe(true);
 		});
 
-		it("maxSize=1 evicts the previous entry when a new one is added", async () => {
+		it("maxSize=1 refuses a second live jti and keeps the first", async () => {
 			const store = memoryNonceStore({ maxSize: 1, sweepInterval: Number.POSITIVE_INFINITY });
 			const exp = Date.now() + 60_000;
 			expect(await store.check("a", exp)).toBe(true);
-			expect(await store.check("b", exp)).toBe(true);
+			expect(await store.check("b", exp)).toBe(false);
 			expect(store.size).toBe(1);
-			// "a" was evicted by FIFO policy and may now be re-acquired
-			expect(await store.check("a", exp)).toBe(true);
+			expect(await store.check("a", exp)).toBe(false);
 		});
 
 		it("maxSize=undefined retains 1000 entries without eviction", async () => {
@@ -181,17 +201,15 @@ describe("memoryNonceStore", () => {
 			expect(store.size).toBe(100_000);
 		});
 
-		it("default eviction allows replay of evicted jti", async () => {
+		it("a full default-size store keeps the oldest jti", async () => {
 			const store = memoryNonceStore({ sweepInterval: Number.POSITIVE_INFINITY });
 			const exp = Date.now() + 60_000;
-			// First entry — will become the oldest and be evicted once we exceed cap
 			expect(await store.check("first", exp)).toBe(true);
 			for (let i = 0; i < 100_000; i++) {
 				await store.check(`jti-${i}`, exp);
 			}
 			expect(store.size).toBe(100_000);
-			// "first" was evicted by FIFO and may now be re-acquired (returns true)
-			expect(await store.check("first", exp)).toBe(true);
+			expect(await store.check("first", exp)).toBe(false);
 		});
 
 		it("explicit maxSize is honored over the default", async () => {
