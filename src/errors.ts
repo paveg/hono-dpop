@@ -87,6 +87,15 @@ export class DPoPProofError extends Error {
 		this.name = "DPoPProofError";
 		this.problem = problem;
 	}
+
+	/**
+	 * Hono's default error handler answers with `getResponse()` when an error has it, so
+	 * a `DPoPProofError` thrown in a route (e.g. by `assertJktBinding`) becomes this 401
+	 * Problem Details response with its `WWW-Authenticate` header instead of a 500.
+	 */
+	getResponse(): Response {
+		return problemResponse(this.problem);
+	}
 }
 
 /** Strip control characters (CR, LF, ESC, NUL, C1 range) and cap length.

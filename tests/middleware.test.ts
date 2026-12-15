@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { base64urlEncode } from "../src/base64url.js";
+import { assertJktBinding } from "../src/jkt-binding.js";
 import { dpop } from "../src/middleware.js";
 import { memoryNonceStore } from "../src/stores/memory.js";
 import type { DPoPNonceStore, NonceProvider } from "../src/stores/types.js";
@@ -921,6 +922,61 @@ describe("dpop middleware", () => {
 			expect(res.status).toBe(200);
 			const body = (await res.json()) as { jkt?: string; jti?: string };
 			expect(body.jti).toBe(jti);
+		});
+	});
+
+	describe("jti replay window covers the iat window", () => {
+		const capturingStore = () => {
+			const calls: number[] = [];
+			const store: DPoPNonceStore = {
+				async check(_jti, expiresAt) {
+					calls.push(expiresAt);
+					return true;
+				},
+				async purge() {
+					return 0;
+				},
+			};
+			return { store, calls };
+		};
+
+		it("R1: jtiTtl shorter than iatTolerance still remembers the jti until iat + iatTolerance", async () => {
+			const { store, calls } = capturingStore();
+			const { app } = createApp({ nonceStore: store, jtiTtl: 10_000, iatTolerance: 60 });
+			const iat = nowSeconds();
+			const { jwt } = await makeProof({ iat });
+			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(res.status).toBe(200);
+			// The proof stays acceptable until iat + 60s; forgetting the jti at iat + 10s
+			// would let the same proof be replayed for the remaining 50s.
+			expect(calls).toEqual([(iat + 60) * 1000]);
+		});
+
+		it("R2: a jtiTtl longer than the iat window is used as is", async () => {
+			const { store, calls } = capturingStore();
+			const { app } = createApp({ nonceStore: store, jtiTtl: 300_000, iatTolerance: 60 });
+			const iat = nowSeconds();
+			const { jwt } = await makeProof({ iat });
+			await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(calls).toEqual([iat * 1000 + 300_000]);
+		});
+	});
+
+	describe("DPoPProofError thrown from a handler", () => {
+		it("K1: assertJktBinding in a route answers 401 with WWW-Authenticate through Hono's default error handler", async () => {
+			const app = new Hono();
+			app.use("/api/*", dpop({ nonceStore: memoryNonceStore() }));
+			app.get("/api/me", (c) => {
+				assertJktBinding({ cnf: { jkt: "someone-else" } }, c.get("dpop")?.jkt ?? "");
+				return c.text("ok");
+			});
+			const { jwt } = await makeProof();
+			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(res.status).toBe(401);
+			expect(res.headers.get("Content-Type")).toBe("application/problem+json; charset=utf-8");
+			expect(res.headers.get("WWW-Authenticate")).toMatch(/^DPoP error="invalid_dpop_proof"/);
+			const body = (await res.json()) as { code: string };
+			expect(body.code).toBe("INVALID_DPOP_PROOF");
 		});
 	});
 });

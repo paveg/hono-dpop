@@ -165,8 +165,13 @@ export function dpop(options: DPoPOptions) {
 			}
 		}
 
-		// jti replay check is last so leak-free: only valid proofs reach the store
-		const expiresAt = parsed.payload.iat * 1000 + jtiTtl;
+		// jti replay check is last so leak-free: only valid proofs reach the store.
+		// The proof is acceptable until iat + iatTolerance, so the jti must be kept at
+		// least that long whatever jtiTtl says; a shorter memory would reopen replay.
+		const expiresAt = Math.max(
+			parsed.payload.iat * 1000 + jtiTtl,
+			(parsed.payload.iat + iatTolerance) * 1000,
+		);
 		const fresh = await nonceStore.check(parsed.payload.jti, expiresAt);
 		if (!fresh) {
 			return errorResponse(DPoPErrors.jtiReplay());

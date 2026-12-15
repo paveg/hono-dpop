@@ -70,6 +70,9 @@ export function parseProof(jwt: string, allowed: ReadonlySet<JwsAlgorithm>): Par
 	if (!isSupportedAlgorithm(h.alg)) fail(`unsupported alg: ${h.alg}`);
 	if (!allowed.has(h.alg)) fail(`alg "${h.alg}" is not in the allowed set`);
 	if (!h.jwk || typeof h.jwk !== "object") fail("jwk header is missing");
+	// RFC 7515 §4.1.11: a recipient MUST reject a JWS whose crit lists an extension
+	// it does not understand. This verifier understands none, and an empty crit is invalid.
+	if (h.crit !== undefined) fail("crit header parameters are not supported");
 
 	let jwk: PublicJwk;
 	try {
@@ -182,7 +185,14 @@ export async function verifyProofSignature(parsed: ParsedProof): Promise<void> {
 	const [encHeader, encPayload, encSig] = parsed.raw.split(".");
 	const signingInput = encoder.encode(`${encHeader}.${encPayload}`);
 	const signature = base64urlDecode(encSig);
-	const key = await importPublicJwk(parsed.header.jwk, parsed.header.alg);
+	let key: CryptoKey;
+	try {
+		key = await importPublicJwk(parsed.header.jwk, parsed.header.alg);
+	} catch {
+		// WebCrypto refuses keys the shape checks let through (a point off the curve, a
+		// jwk.alg or jwk.use that disagrees): the proof is invalid, not a server error.
+		fail("jwk could not be imported");
+	}
 	const ok = await crypto.subtle.verify(
 		verifyParamsFor(parsed.header.alg),
 		key,

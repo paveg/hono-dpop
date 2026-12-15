@@ -10,7 +10,7 @@ import {
 	verifyProofClaims,
 	verifyProofSignature,
 } from "../src/verify.js";
-import { freshJti, generateKeyPair, nowSeconds, signProof } from "./helpers.js";
+import { exportPublicJwk, freshJti, generateKeyPair, nowSeconds, signProof } from "./helpers.js";
 
 const ALL = new Set(SUPPORTED_ALGORITHMS);
 const ES_ONLY = new Set<(typeof SUPPORTED_ALGORITHMS)[number]>(["ES256"]);
@@ -822,5 +822,45 @@ describe("parseProof — extra JWS header fields tolerated", () => {
 		expect(() => parseProof(jwt, ALL)).not.toThrow();
 		const parsed = parseProof(jwt, ALL);
 		expect((parsed.header as Record<string, unknown>).foo).toBeUndefined();
+	});
+});
+
+describe("parseProof — crit header (RFC 7515 §4.1.11)", () => {
+	const validJwk = { kty: "EC", crv: "P-256", x: "x", y: "y" };
+	const validPayload = { jti: "a", htm: "GET", htu: "https://x", iat: 0 };
+	const buildJwt = (header: object) =>
+		`${base64urlEncode(JSON.stringify(header))}.${base64urlEncode(JSON.stringify(validPayload))}.AA`;
+
+	it("V-crit-1: rejects a proof that lists critical extensions this verifier does not understand", () => {
+		const jwt = buildJwt({ typ: "dpop+jwt", alg: "ES256", jwk: validJwk, crit: ["exp"], exp: 1 });
+		expect(() => parseProof(jwt, ALL)).toThrow(/crit/);
+	});
+
+	it("V-crit-2: rejects an empty crit list too (RFC 7515: crit MUST NOT be empty)", () => {
+		const jwt = buildJwt({ typ: "dpop+jwt", alg: "ES256", jwk: validJwk, crit: [] });
+		expect(() => parseProof(jwt, ALL)).toThrow(DPoPProofError);
+	});
+});
+
+describe("verifyProofSignature — jwk WebCrypto refuses", () => {
+	it.each([
+		["ES256 x not on the curve", "ES256", { x: "AAAA" }],
+		["ES256 jwk.alg disagrees with header alg", "ES256", { alg: "ES384" }],
+		["ES256 jwk.use is enc", "ES256", { use: "enc" }],
+		["EdDSA x of wrong length", "EdDSA", { x: "AAAA" }],
+	] as const)("V-imp: %s → DPoPProofError, not a raw DOMException", async (_name, alg, patch) => {
+		const keyPair = await generateKeyPair(alg);
+		const jwk = { ...(await exportPublicJwk(keyPair.publicKey)), ...patch };
+		const jwt = await signProof({
+			alg,
+			keyPair,
+			jwk,
+			payload: { jti: freshJti(), htm: "GET", htu: "https://x/y", iat: nowSeconds() },
+		});
+		const parsed = parseProof(jwt, ALL);
+		const err = await verifyProofSignature(parsed).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(DPoPProofError);
+		expect((err as DPoPProofError).problem.code).toBe("INVALID_DPOP_PROOF");
+		expect((err as DPoPProofError).message).toMatch(/jwk/);
 	});
 });

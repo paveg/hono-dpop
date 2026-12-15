@@ -77,7 +77,7 @@ describe("redisStore", () => {
 		expect(captured?.EX).toBe(60);
 	});
 
-	it("uses default ttl of 300 seconds when not provided", async () => {
+	it("without ttl, EX is the whole remaining window (no default ceiling)", async () => {
 		const client = createMockRedis();
 		let captured: { NX?: boolean; EX?: number } | undefined;
 		const orig = client.set.bind(client);
@@ -86,8 +86,10 @@ describe("redisStore", () => {
 			return orig(k, v, opts);
 		};
 		const store = redisStore({ client });
+		// A fixed 300s ceiling used to cut entries short when iatTolerance or jtiTtl
+		// was raised past it, letting a still-acceptable proof be replayed.
 		await store.check("a", Date.now() + 999_999);
-		expect(captured?.EX).toBe(300);
+		expect(captured?.EX).toBe(1000);
 	});
 
 	it("returns false immediately when expiresAt is in the past (no SET issued)", async () => {

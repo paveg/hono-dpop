@@ -55,7 +55,7 @@ Every one of these returns 401 with `WWW-Authenticate: DPoP error="..."`. See AD
 
 A `DPoP` header is a bearer credential for the duration of one request. A network observer or a malicious downstream service that captures it should not be able to repeat the request.
 
-**Defense.** The proof carries a `jti`. The middleware computes `expiresAt = iat * 1000 + jtiTtl` and calls `nonceStore.check(jti, expiresAt)`. The store contract (`src/stores/types.ts`) is **atomic test-and-set**: exactly one concurrent caller may observe `true` for a given `jti`.
+**Defense.** The proof carries a `jti`. The middleware computes `expiresAt = max(iat * 1000 + jtiTtl, (iat + iatTolerance) * 1000)`, so a `jti` is never forgotten while its proof is still acceptable, and calls `nonceStore.check(jti, expiresAt)`. The store contract (`src/stores/types.ts`) is **atomic test-and-set**: exactly one concurrent caller may observe `true` for a given `jti`.
 
 **Enforcement.** `src/middleware.ts` runs the store check after — and only after — signature, claims, and (if applicable) `ath` verification have all passed. The relevant ordering, taken from the source:
 
@@ -104,7 +104,7 @@ An attacker who can construct any keypair can produce a signed proof. The defens
 
 **Defense.** The signature is verified against the jwk inside the proof header — there is no out-of-band public-key resolution.
 
-**Enforcement.** `verifyProofSignature` calls `crypto.subtle.verify` with a `CryptoKey` imported from `parsed.header.jwk`. Threat #2 (binding at the access-token layer) closes the loop: forging your own jwk produces a `jkt` that does not match the legitimate token's `cnf.jkt`.
+**Enforcement.** `verifyProofSignature` calls `crypto.subtle.verify` with a `CryptoKey` imported from `parsed.header.jwk`. A jwk that Web Crypto refuses to import (a point off the curve, a `jwk.alg` or `use` that disagrees) is a 401 `invalid_dpop_proof`, not a 500. Threat #2 (binding at the access-token layer) closes the loop: forging your own jwk produces a `jkt` that does not match the legitimate token's `cnf.jkt`.
 
 ## 5. Weak or symmetric algorithm
 
@@ -201,13 +201,13 @@ A few things the middleware does that are not threats by themselves but reduce t
 
 These are honest gaps, not threat-model dismissals. Each is something a determined operator may need to mitigate at a different layer or wait for a future release.
 
-- **No JWS header allowlist beyond `typ` / `alg` / `jwk`.** Extra header fields (e.g., `kid`, `x5c`) are tolerated and ignored. The spec does not mandate rejection, but a stricter posture would refuse anything unrecognized.
+- **No JWS header allowlist beyond `typ` / `alg` / `jwk`.** Extra header fields (e.g., `kid`, `x5c`) are tolerated and ignored. The spec does not mandate rejection, but a stricter posture would refuse anything unrecognized. A `crit` header is rejected (RFC 7515 §4.1.11): this verifier understands no extensions.
 - **No structured logging hooks.** Failures throw `DPoPProofError` carrying the `ProblemDetail`, but there is no per-failure metric or hook beyond the optional `onError`. Operators wanting per-cause counters must instrument via `onError` themselves.
 - **No `dpop_jkt` request-parameter handling.** RFC 9449 §10 binds an authorization request to a key by carrying the thumbprint in `dpop_jkt`. That is the authorization server's job; this middleware is resource-server-only and does not implement it. Pair `hono-dpop` with an AS that does.
-- **`jtiTtl` and `iatTolerance` are independent.** The replay cache remembers a `jti` for `jtiTtl` (default 5 min) regardless of `iatTolerance` (default 60 s). This is conservative — a valid proof at the edge of the iat window still cannot be replayed for the full jti window — but operators tuning `iatTolerance` higher should keep `jtiTtl ≥ 2 × iatTolerance` to avoid a window where a captured proof is iat-valid but already evicted from the replay cache.
 
 ### Previously listed, now resolved
 
+- ~~`jtiTtl` and `iatTolerance` are independent~~ — the replay cache now keeps a `jti` for at least `iatTolerance` after `iat`, whatever `jtiTtl` says.
 - ~~No server-issued nonce challenge~~ — implemented via `nonceProvider`. See threat #12, RFC 9449 §8.
 - ~~No built-in proof-size cap~~ — implemented via `maxProofSize` and `maxAccessTokenSize`. See threat #10.
 - ~~No automatic `cnf.jkt` comparison helper~~ — `assertJktBinding` and `verifyJktBinding` ship in `src/jkt-binding.ts`.

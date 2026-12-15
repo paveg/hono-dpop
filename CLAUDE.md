@@ -25,7 +25,7 @@ DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/r
 - `src/stores/types.ts` — `DPoPNonceStore` interface (`check`, `purge`) and `NonceProvider` interface (`issueNonce`, `isValid`)
 - `src/stores/memory.ts` — In-process replay cache with TTL sweep
 - `src/stores/memory-nonce-provider.ts` — In-process server nonce provider with rotation and previous-nonce grace
-- `src/stores/redis.ts` — Redis-backed `SET NX EX` insert-if-absent. BYO client (ioredis / node-redis / @upstash/redis) via `RedisClientLike`. Native EX expiration → `purge()` is a no-op.
+- `src/stores/redis.ts` — Redis-backed `SET NX EX` insert-if-absent. Takes ioredis (detected by `call()`, SET sent through `call()`), node-redis (`{ NX, EX }`) or @upstash/redis (`{ nx, ex }`) as is; tests/stores/redis-clients.test.ts runs the real clients against an in-process RESP/REST fake. Native EX expiration → `purge()` is a no-op.
 - `src/stores/cloudflare-kv.ts` — Workers KV-backed store. Eventually consistent across POPs; RFC 9449 §11.1 tolerates best-effort enforcement. Optional `raceWindowMs` enables read-back race detection.
 - `src/stores/cloudflare-d1.ts` — D1-backed `INSERT OR IGNORE` on a `jti` PRIMARY KEY. Strong consistency from the SQLite primary. `tableName` is regex-validated to prevent injection. `purge()` deletes rows past `expires_at`.
 - `src/stores/durable-objects.ts` — DO storage-backed store. Per-object single-writer guarantee makes read-then-write atomic. Lazy expiration on read; `purge()` walks `keyPrefix` for cleanup.
@@ -52,7 +52,7 @@ ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA. `none`, `H
 | `nonceStore` | `DPoPNonceStore` | Required. Replay cache for `jti` |
 | `getAccessToken` | `(c: Context) => string \| undefined \| Promise<...>` | Override for `Authorization: DPoP <token>` extraction |
 | `iatTolerance` | `number` (seconds) | Freshness window for `iat` (default: `60`) |
-| `jtiTtl` | `number` (ms) | How long a `jti` is remembered (default: `300000` = 5 min) |
+| `jtiTtl` | `number` (ms) | How long a `jti` is remembered after `iat` (default: `300000` = 5 min); never less than `iatTolerance` |
 | `algorithms` | `string[]` | Allowed `alg` values (default: all supported asymmetric) |
 | `getRequestUrl` | `(c: Context) => string` | Override for reverse-proxy scenarios; default uses `c.req.url` |
 | `requireAccessToken` | `boolean` | Reject when `Authorization: DPoP` missing (default: `false`) |

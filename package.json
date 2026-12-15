@@ -137,10 +137,13 @@
 		"@biomejs/biome": "^2.4.13",
 		"@changesets/changelog-github": "0.7.0",
 		"@changesets/cli": "^3.0.3",
+		"@upstash/redis": "1.41.1",
 		"@vitest/coverage-v8": "^4.1.12",
 		"hono": "^4.13.7",
 		"hono-problem-details": "0.12.0",
+		"ioredis": "5.11.1",
 		"lefthook": "2.2.1",
+		"redis": "6.4.0",
 		"tsup": "^8.5.1",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.12"

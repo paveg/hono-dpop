@@ -69,7 +69,8 @@ dpop({
   // Max clock skew on iat in seconds (default: 60)
   iatTolerance: 60,
 
-  // How long a jti is remembered in milliseconds (default: 5 minutes)
+  // How long a jti is remembered after iat, in milliseconds (default: 5 minutes).
+  // Never shorter than iatTolerance: a jti is kept while its proof is acceptable.
   jtiTtl: 5 * 60_000,
 
   // Override request URL extraction for reverse-proxy scenarios
@@ -115,8 +116,9 @@ dpop({
 ```ts
 import { assertJktBinding, verifyJktBinding } from "hono-dpop";
 
-// Throwing variant — pipes through the standard 401 + WWW-Authenticate path:
-app.get("/api/me", (c) => {
+// Throwing variant — Hono answers the thrown DPoPProofError with its 401 +
+// WWW-Authenticate response (DPoPProofError.getResponse()):
+app.get("/api/me", async (c) => {
   const proof = c.get("dpop")!;
   const claims = await verifyMyAccessToken(c.req.header("Authorization"));
   assertJktBinding(claims, proof.jkt); // throws DPoPProofError on mismatch
@@ -167,14 +169,14 @@ Built-in, suitable for single-instance deployments and development.
 import { memoryNonceStore } from "hono-dpop/stores/memory";
 
 const nonceStore = memoryNonceStore({
-  ttl: 5 * 60_000, // milliseconds (default: 5 minutes)
-  maxSize: 10_000, // optional FIFO bound
+  maxSize: 100_000, // FIFO bound (default: 100_000)
+  sweepInterval: 60_000, // ms between sweeps of expired entries (default: 60_000)
 });
 ```
 
 ### Redis Store
 
-Bring your own client (ioredis, node-redis, or @upstash/redis). Uses `SET key 1 NX EX <ttl>` for an atomic insert-if-absent in a single round-trip.
+Pass an ioredis, node-redis or @upstash/redis client as is. The store sends one `SET key 1 EX <ttl> NX` for an atomic insert-if-absent: through `call()` on ioredis, with `{ NX, EX }` on node-redis and `{ nx, ex }` on @upstash/redis.
 
 ```ts
 import Redis from "ioredis";
@@ -182,10 +184,11 @@ import { redisStore } from "hono-dpop/stores/redis";
 
 const nonceStore = redisStore({
   client: new Redis(process.env.REDIS_URL!),
-  ttl: 300,           // seconds, default 300
-  keyPrefix: "dpop:jti:",
+  keyPrefix: "dpop:jti:", // default
 });
 ```
+
+Each entry lives until the proof can no longer be accepted. `ttl` (seconds) caps that; a cap below `iatTolerance` lets a proof be replayed once its entry is gone, so leave it unset unless you need it.
 
 ### Cloudflare KV Store
 
