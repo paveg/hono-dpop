@@ -42,9 +42,6 @@ importers:
       hono:
         specifier: ^4.13.7
         version: 4.13.13
-      hono-problem-details:
-        specifier: 0.13.1
-        version: 0.13.1(@standard-schema/spec@1.1.0)(hono@4.13.13)(zod@4.6.7)
       ioredis:
         specifier: 5.11.1
         version: 5.11.1
@@ -1045,9 +1042,6 @@ packages:
     resolution: {integrity: sha512-t09vSN3MdfsyCHoFcTRCH/iUtG7OJ0CsjzB8cjAmKc/va/kIgeDI/TxsigdncE/4be734m0cvIYwNaV4i2XqAw==}
     engines: {node: '>=10'}
 
-  '@standard-schema/spec@1.1.0':
-    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
-
   '@tybys/wasm-util@0.10.5':
     resolution: {integrity: sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA==}
 
@@ -1299,37 +1293,6 @@ packages:
 
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
-
-  hono-problem-details@0.13.1:
-    resolution: {integrity: sha512-9dXdpaVBQtflY2Oi1Vf9vmoxKBm7AvaVOx37RZt6KeNT8kVG4eA/8LoLNrAoCOvpksx5uOCoMEmUEaMmcZtigw==}
-    engines: {node: '>=22'}
-    peerDependencies:
-      '@hono/standard-validator': ^0.2.0 || ^0.3.0 || ^0.4.0
-      '@hono/valibot-validator': ^0.6.0
-      '@hono/zod-openapi': ^1.0.0
-      '@hono/zod-validator': ^0.7.5 || ^0.8.0 || ^0.9.0
-      '@opentelemetry/api': ^1.0.0
-      '@standard-schema/spec': ^1.0.0
-      hono: '>=4.13.7'
-      valibot: ^1.0.0
-      zod: ^3.25.0 || ^4.0.0
-    peerDependenciesMeta:
-      '@hono/standard-validator':
-        optional: true
-      '@hono/valibot-validator':
-        optional: true
-      '@hono/zod-openapi':
-        optional: true
-      '@hono/zod-validator':
-        optional: true
-      '@opentelemetry/api':
-        optional: true
-      '@standard-schema/spec':
-        optional: true
-      valibot:
-        optional: true
-      zod:
-        optional: true
 
   hono@4.13.13:
     resolution: {integrity: sha512-CQ46U0ZkAGmbT/4UxdzzGJpacP2IeKgY4a5/tOI9AABbpOMfK739wfDXmv1usCk+3RkKj1hQy4/fjhiwa2xlrA==}
@@ -2519,9 +2482,6 @@ snapshots:
 
   '@sindresorhus/is@4.6.0': {}
 
-  '@standard-schema/spec@1.1.0':
-    optional: true
-
   '@tybys/wasm-util@0.10.5':
     dependencies:
       tslib: 2.9.1
@@ -2760,13 +2720,6 @@ snapshots:
   has-flag@4.0.0: {}
 
   highlight.js@10.7.3: {}
-
-  hono-problem-details@0.13.1(@standard-schema/spec@1.1.0)(hono@4.13.13)(zod@4.6.7):
-    dependencies:
-      hono: 4.13.13
-    optionalDependencies:
-      '@standard-schema/spec': 1.1.0
-      zod: 4.6.7
 
   hono@4.13.13: {}
 

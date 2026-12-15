@@ -12,3 +12,4 @@ No breaking changes. Fixes in proof verification and the Redis store:
 - `DPoPProofError` has `getResponse()`, so `assertJktBinding` thrown in a route answers 401 with `WWW-Authenticate` through Hono's default error handler instead of 500.
 - The built-in error body (used without hono-problem-details) now holds only `type`, `title`, `status`, `detail` and `code`, the same as with hono-problem-details. `wwwAuthError`, `wwwAuthExtras` and `additionalHeaders` were already sent as headers.
 - The npm package no longer ships source maps, like hono.
+- `hono-problem-details` is no longer an optional peer dependency and is never imported. Error responses are the same whether or not it is installed, as they already were after the body change above.

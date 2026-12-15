@@ -15,27 +15,18 @@ The Hono ecosystem already has a Problem Details middleware (`hono-problem-detai
 ## Decision
 Errors are modeled as `ProblemDetail` objects (`src/errors.ts`) carrying `type`, `title`, `status`, `detail`, an internal `code`, and a `wwwAuthError` for the `WWW-Authenticate` header.
 
-`hono-problem-details` is declared as an **optional peer dependency**. At response time, `src/compat.ts` lazy-imports it once and caches the result:
+`problemResponse()` (`src/errors.ts`) builds the response: `Content-Type: application/problem+json; charset=utf-8`, a body with `type`, `title`, `status`, `detail` and `code`, the `WWW-Authenticate: DPoP` header, and any extra headers such as `DPoP-Nonce`. `onError` replaces it when a caller wants another shape.
 
-```ts
-try {
-  cached = await import("hono-problem-details");
-} catch {
-  cached = null;
-}
-```
+## Amendment (2026-12-15)
 
-If present, the response is built via `problemDetails().getResponse()` and then the `WWW-Authenticate` header is set on the result. If absent, `problemResponse()` falls back to a hand-rolled `Response` with `Content-Type: application/problem+json; charset=utf-8` and the same header. Either path yields a spec-compliant response — the difference is whether the consumer's existing Problem Details infrastructure (e.g., logging, content negotiation) participates.
+Until 0.3, `hono-problem-details` was an optional peer dependency: `src/compat.ts` lazy-imported it, and when present the body came from `problemDetails().getResponse()`. Once the built-in body was reduced to the same members, both paths produced the same status, headers and body, so the optional peer and the dynamic import were removed. A consumer using `hono-problem-details` gets the same responses as before.
 
 ## Consequences
 **Positive**
 
-- Errors are spec-compliant out of the box with no required peer install.
-- Consumers already using `hono-problem-details` get a uniform pipeline automatically — no `onError` plumbing required.
-- The lazy-import pattern means non-users never pay the bundle cost on edge runtimes.
+- Errors are spec-compliant out of the box with no peer to install, and match what `hono-problem-details` produces.
+- One response code path, no dynamic `import()` for bundlers to handle.
 
 **Negative**
 
-- Two response code paths must be kept in sync. Tests cover both.
-- Detection is by dynamic `import()`, which a few bundlers handle awkwardly. Mitigated by the try/catch and by the fact that the fallback is the more common path.
 - Callers wanting fully custom error shapes still need to pass `onError` — Problem Details is the default but not a lock-in.

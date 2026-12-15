@@ -1,6 +1,0 @@
-{
-	"5sqlukc14r": {
-		"reason": "equivalent: hono-problem-details' problemDetails().getResponse() and the built-in problemResponse() give the same status, headers and body, so dropping the pd branch changes nothing observable",
-		"where": "src/middleware.ts:224:10 { const response = pd .problemDetails({ type: enriched.type… -> {}"
-	}
-}

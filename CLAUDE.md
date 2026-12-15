@@ -15,7 +15,8 @@ DPoP (Demonstrating Proof-of-Possession, [RFC 9449](https://www.rfc-editor.org/r
 - `pnpm knip` — Unused files, exports and dependencies
 - `pnpm check:readme` — Type-check every ```ts example in README.md against src/ (globals and stand-ins in scripts/readme-env.d.ts; mark a fence `ts no-check` to skip) and check the README's Hono/Node ranges match package.json
 - `pnpm mutation` — mutator (mizchi/mutator, Vitest, type-checked mutants, needs Node 24+); CI breaks below 95%, the suite is at 100%. Accept only equivalent mutants (`mutator accept <key> --reason`, kept in mutator.accepted.json)
-- `pnpm test:compat` / `pnpm test:attw` — after build: consumer types (tests/type-compat) and published type resolution
+- `pnpm test:compat` / `pnpm test:attw` / `pnpm test:dist` — after build: consumer types (tests/type-compat), published type resolution, and a real request through the CJS and ESM builds (tests/package)
+- `pnpm bench` — vitest benchmarks (benchmarks/, Vitest 5 `bench` fixture)
 - `pnpm release` — Build + changeset publish
 
 ## Architecture
@@ -82,7 +83,7 @@ ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA. `none`, `H
 ## Decisions
 
 - [ADR-0001: No jose dependency](./docs/adr/0001-no-jose-dependency.md) — Web Crypto only
-- [ADR-0002: RFC 9457 Problem Details](./docs/adr/0002-rfc-9457-problem-details.md) — error format + optional hono-problem-details integration
+- [ADR-0002: RFC 9457 Problem Details](./docs/adr/0002-rfc-9457-problem-details.md) — error format (built-in; the optional hono-problem-details path was removed in 2026-12)
 - [ADR-0003: 401 for all proof failures](./docs/adr/0003-401-for-all-proof-failures.md) — RFC 9449 §7.1 convention
 - [ADR-0004: jti replay via pluggable store](./docs/adr/0004-jti-replay-via-pluggable-store.md) — single-method `check(jti, expiresAt)` interface
 - [ADR-0005: pluggable nonce provider](./docs/adr/0005-pluggable-nonce-provider.md) — `issueNonce` / `isValid` interface with previous-nonce grace

@@ -95,6 +95,7 @@
 		"build": "tsup",
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"bench": "vitest bench",
 		"mutation": "mutator",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
@@ -104,6 +105,7 @@
 		"check:readme": "node scripts/check-readme.mjs",
 		"test:compat": "tsc -p tsconfig.compat.json",
 		"test:attw": "attw --pack .",
+		"test:dist": "node --test \"tests/package/*.test.mjs\"",
 		"release": "pnpm build && changeset publish",
 		"version-packages": "changeset version && pnpm lint:fix"
 	},
@@ -129,13 +131,7 @@
 	},
 	"funding": "https://github.com/sponsors/paveg",
 	"peerDependencies": {
-		"hono": ">=4.13.7",
-		"hono-problem-details": ">=0.1.0"
-	},
-	"peerDependenciesMeta": {
-		"hono-problem-details": {
-			"optional": true
-		}
+		"hono": ">=4.13.7"
 	},
 	"devDependencies": {
 		"@arethetypeswrong/cli": "0.18.5",
@@ -146,7 +142,6 @@
 		"@upstash/redis": "1.41.1",
 		"@vitest/coverage-v8": "^5.1.2",
 		"hono": "^4.13.7",
-		"hono-problem-details": "0.13.1",
 		"ioredis": "5.11.1",
 		"knip": "6.44.1",
 		"lefthook": "2.2.1",

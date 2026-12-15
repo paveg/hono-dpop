@@ -1,13 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
-import { getHonoProblemDetails } from "./compat.js";
-import {
-	DPoPErrors,
-	DPoPProofError,
-	type ProblemDetail,
-	problemResponse,
-	wwwAuthenticateHeader,
-} from "./errors.js";
+import { DPoPErrors, DPoPProofError, type ProblemDetail, problemResponse } from "./errors.js";
 import {
 	isSupportedAlgorithm,
 	type JwsAlgorithm,
@@ -207,40 +200,17 @@ async function resolveAccessToken(
 	return c.req.header(AUTHORIZATION_HEADER)?.match(DPOP_AUTHORIZATION)?.[1];
 }
 
-async function respondWithProblem(
+function respondWithProblem(
 	problem: ProblemDetail,
 	c: Context,
 	onError: DPoPOptions["onError"] | undefined,
 	algsHint: string,
-): Promise<Response> {
+): Response | Promise<Response> {
 	// Surface supported algs on every 401 — RFC 9449 §7.1 lets clients
 	// discover the server's algorithm preferences without trial-and-error.
 	const enriched: ProblemDetail = {
 		...problem,
 		wwwAuthExtras: { ...problem.wwwAuthExtras, algs: algsHint },
 	};
-	if (onError) return onError(enriched, c);
-	const pd = await getHonoProblemDetails();
-	if (pd) {
-		const response = pd
-			.problemDetails({
-				type: enriched.type,
-				title: enriched.title,
-				status: enriched.status,
-				detail: enriched.detail,
-				extensions: { code: enriched.code },
-			})
-			.getResponse();
-		response.headers.set(
-			"WWW-Authenticate",
-			wwwAuthenticateHeader(enriched.wwwAuthError, enriched.wwwAuthExtras),
-		);
-		if (enriched.additionalHeaders) {
-			for (const [k, v] of Object.entries(enriched.additionalHeaders)) {
-				response.headers.set(k, v);
-			}
-		}
-		return response;
-	}
-	return problemResponse(enriched);
+	return onError ? onError(enriched, c) : problemResponse(enriched);
 }

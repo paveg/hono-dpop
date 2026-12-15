@@ -13,5 +13,5 @@ export default defineConfig({
 	dts: true,
 	clean: true,
 	sourcemap: false,
-	external: ["hono", "hono-problem-details"],
+	external: ["hono"],
 });
