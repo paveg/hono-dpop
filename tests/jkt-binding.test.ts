@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { DPoPProofError } from "../src/errors.js";
 import { assertJktBinding, verifyJktBinding } from "../src/jkt-binding.js";
 
@@ -91,13 +92,15 @@ describe("verifyJktBinding — empty/null/undefined handling", () => {
 	});
 
 	it("returns false when cnf is explicitly undefined", () => {
-		expect(verifyJktBinding({ cnf: undefined } as { cnf?: { jkt?: string } }, "abc")).toBe(false);
+		expect(verifyJktBinding({ cnf: undefined } as { cnf?: { jkt?: string } }, "abc")).toBe(
+			false,
+		);
 	});
 
 	it("returns false when cnf is null (optional-chain short-circuits)", () => {
-		expect(verifyJktBinding({ cnf: null } as unknown as { cnf?: { jkt?: string } }, "abc")).toBe(
-			false,
-		);
+		expect(
+			verifyJktBinding({ cnf: null } as unknown as { cnf?: { jkt?: string } }, "abc"),
+		).toBe(false);
 	});
 });
 

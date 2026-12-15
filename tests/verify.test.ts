@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { base64urlEncode } from "../src/base64url.js";
 import { DPoPProofError } from "../src/errors.js";
 import { SUPPORTED_ALGORITHMS } from "../src/jwk.js";
@@ -61,9 +62,9 @@ describe("parseProof — structural failures", () => {
 	});
 
 	it("rejects non-object header/payload", () => {
-		expect(() => parseProof(`${base64urlEncode("[1,2]")}.${base64urlEncode("{}")}.x`, ALL)).toThrow(
-			/header section is not a JSON object/,
-		);
+		expect(() =>
+			parseProof(`${base64urlEncode("[1,2]")}.${base64urlEncode("{}")}.x`, ALL),
+		).toThrow(/header section is not a JSON object/);
 		expect(() => parseProof(`${GOOD_HEADER}.${base64urlEncode("[1,2]")}.x`, ALL)).toThrow(
 			/payload section is not a JSON object/,
 		);
@@ -89,7 +90,9 @@ describe("parseProof — header failures", () => {
 	});
 
 	it("rejects unsupported alg", () => {
-		const headerB64 = base64urlEncode(JSON.stringify({ typ: "dpop+jwt", alg: "HS256", jwk: {} }));
+		const headerB64 = base64urlEncode(
+			JSON.stringify({ typ: "dpop+jwt", alg: "HS256", jwk: {} }),
+		);
 		const jwt = `${headerB64}.${base64urlEncode('{"jti":"a","htm":"GET","htu":"https://x","iat":0}')}.x`;
 		expect(() => parseProof(jwt, ALL)).toThrow(/unsupported alg/);
 	});
@@ -591,7 +594,12 @@ describe("parseProof — iat numeric boundaries", () => {
 	});
 
 	it("rejects iat = Infinity (JSON.stringify normalizes to null)", () => {
-		const jwt = valid({ jti: "a", htm: "GET", htu: "https://x", iat: Number.POSITIVE_INFINITY });
+		const jwt = valid({
+			jti: "a",
+			htm: "GET",
+			htu: "https://x",
+			iat: Number.POSITIVE_INFINITY,
+		});
 		expect(() => parseProof(jwt, ALL)).toThrow(/iat/);
 	});
 });
@@ -788,7 +796,13 @@ describe("parseProof — crit header (RFC 7515 §4.1.11)", () => {
 		`${base64urlEncode(JSON.stringify(header))}.${base64urlEncode(JSON.stringify(validPayload))}.AA`;
 
 	it("V-crit-1: rejects a proof that lists critical extensions this verifier does not understand", () => {
-		const jwt = buildJwt({ typ: "dpop+jwt", alg: "ES256", jwk: validJwk, crit: ["exp"], exp: 1 });
+		const jwt = buildJwt({
+			typ: "dpop+jwt",
+			alg: "ES256",
+			jwk: validJwk,
+			crit: ["exp"],
+			exp: 1,
+		});
 		expect(() => parseProof(jwt, ALL)).toThrow(/crit/);
 	});
 

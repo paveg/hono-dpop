@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
+
 import { base64urlEncode } from "../src/base64url.js";
 import { assertJktBinding } from "../src/jkt-binding.js";
 import { dpop } from "../src/middleware.js";
@@ -535,7 +536,9 @@ describe("dpop middleware", () => {
 			const { app } = createApp({ maxProofSize: jwt.length - 1 });
 			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
 			expect(res.status).toBe(401);
-			expect((await res.json()).detail).toMatch(new RegExp(`exceeds ${jwt.length - 1} bytes`));
+			expect((await res.json()).detail).toMatch(
+				new RegExp(`exceeds ${jwt.length - 1} bytes`),
+			);
 		});
 
 		it("A3: accepts access token at exactly maxAccessTokenSize bytes", async () => {
@@ -742,7 +745,9 @@ describe("dpop middleware", () => {
 		it("E1: query parameter difference does not affect htu match (search stripped)", async () => {
 			const { app } = createApp();
 			const { jwt } = await makeProof({ url: "https://localhost/api/me?a=1" });
-			const res = await app.request("https://localhost/api/me?b=2", { headers: { DPoP: jwt } });
+			const res = await app.request("https://localhost/api/me?b=2", {
+				headers: { DPoP: jwt },
+			});
 			expect(res.status).toBe(200);
 		});
 
@@ -1016,7 +1021,9 @@ describe("dpop middleware", () => {
 		it("M-missing: a request without DPoP says the header is missing", async () => {
 			const { app } = createApp();
 			const res = await app.request("https://localhost/api/me");
-			expect(((await res.json()) as { detail: string }).detail).toBe("DPoP header is missing");
+			expect(((await res.json()) as { detail: string }).detail).toBe(
+				"DPoP header is missing",
+			);
 		});
 
 		it("M-factory: an unsupported algorithm names itself and the allowed list", () => {

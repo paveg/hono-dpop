@@ -4,7 +4,11 @@ const DEFAULT_KEY_PREFIX = "dpop:jti:";
 
 /** node-redis: `set(key, value, { NX, EX })`. Also the shape of hand-written clients. */
 export interface RedisClientLike {
-	set(key: string, value: string, options?: { NX?: boolean; EX?: number }): Promise<string | null>;
+	set(
+		key: string,
+		value: string,
+		options?: { NX?: boolean; EX?: number },
+	): Promise<string | null>;
 }
 
 /**

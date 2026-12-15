@@ -1,4 +1,5 @@
 import { test } from "vitest";
+
 import type { JwsAlgorithm } from "../src/jwk.js";
 import { parseProof, verifyProofSignature } from "../src/verify.js";
 import { freshJti, generateKeyPair, nowSeconds, signProof } from "../tests/helpers.js";

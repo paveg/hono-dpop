@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { d1Store } from "../../src/stores/cloudflare-d1.js";
 
 interface D1DatabaseMock {
@@ -165,12 +166,16 @@ describe("d1Store", () => {
 
 		it('rejects "1bad" (starts with digit)', () => {
 			const db = createMockD1();
-			expect(() => d1Store({ database: db, tableName: "1bad" })).toThrow(/invalid table name/i);
+			expect(() => d1Store({ database: db, tableName: "1bad" })).toThrow(
+				/invalid table name/i,
+			);
 		});
 
 		it('rejects "a-b" (hyphen not allowed)', () => {
 			const db = createMockD1();
-			expect(() => d1Store({ database: db, tableName: "a-b" })).toThrow(/invalid table name/i);
+			expect(() => d1Store({ database: db, tableName: "a-b" })).toThrow(
+				/invalid table name/i,
+			);
 		});
 
 		it('rejects "" (empty tableName)', () => {

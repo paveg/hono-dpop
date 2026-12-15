@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { base64urlEncode } from "../src/base64url.js";
 import {
 	assertAlgMatchesJwk,
@@ -69,24 +70,24 @@ describe("assertPublicJwk", () => {
 describe("assertAlgMatchesJwk", () => {
 	it("ES256 requires P-256 EC jwk", () => {
 		expect(() => assertAlgMatchesJwk("ES256", { kty: "RSA", n: "n", e: "e" })).toThrow();
-		expect(() => assertAlgMatchesJwk("ES256", { kty: "EC", crv: "P-384", x: "x", y: "y" })).toThrow(
-			/requires crv P-256/,
-		);
+		expect(() =>
+			assertAlgMatchesJwk("ES256", { kty: "EC", crv: "P-384", x: "x", y: "y" }),
+		).toThrow(/requires crv P-256/);
 		expect(() =>
 			assertAlgMatchesJwk("ES256", { kty: "EC", crv: "P-256", x: "x", y: "y" }),
 		).not.toThrow();
 	});
 
 	it("ES384 requires P-384", () => {
-		expect(() => assertAlgMatchesJwk("ES384", { kty: "EC", crv: "P-256", x: "x", y: "y" })).toThrow(
-			/requires crv P-384/,
-		);
+		expect(() =>
+			assertAlgMatchesJwk("ES384", { kty: "EC", crv: "P-256", x: "x", y: "y" }),
+		).toThrow(/requires crv P-384/);
 	});
 
 	it("ES512 requires P-521", () => {
-		expect(() => assertAlgMatchesJwk("ES512", { kty: "EC", crv: "P-256", x: "x", y: "y" })).toThrow(
-			/requires crv P-521/,
-		);
+		expect(() =>
+			assertAlgMatchesJwk("ES512", { kty: "EC", crv: "P-256", x: "x", y: "y" }),
+		).toThrow(/requires crv P-521/);
 	});
 
 	it("RS* and PS* require RSA", () => {
@@ -159,7 +160,9 @@ describe("importPublicJwk + verifyParamsFor", () => {
 
 describe("assertPublicJwk — kty case sensitivity (boundary)", () => {
 	it.each(["ec", "Ec", "EC ", "", "oct"])("rejects kty %j", (kty) => {
-		expect(() => assertPublicJwk({ kty, crv: "P-256", x: "x", y: "y" })).toThrow(/unsupported kty/);
+		expect(() => assertPublicJwk({ kty, crv: "P-256", x: "x", y: "y" })).toThrow(
+			/unsupported kty/,
+		);
 	});
 });
 
@@ -194,9 +197,9 @@ describe("assertPublicJwk — missing required members per kty (boundary)", () =
 
 describe("assertPublicJwk — private key detection (boundary)", () => {
 	it("EC with d field is rejected", () => {
-		expect(() => assertPublicJwk({ kty: "EC", crv: "P-256", x: "x", y: "y", d: "secret" })).toThrow(
-			/private field "d"/,
-		);
+		expect(() =>
+			assertPublicJwk({ kty: "EC", crv: "P-256", x: "x", y: "y", d: "secret" }),
+		).toThrow(/private field "d"/);
 	});
 	it("RSA with d field is rejected", () => {
 		expect(() => assertPublicJwk({ kty: "RSA", n: "n", e: "AQAB", d: "secret" })).toThrow(
@@ -317,7 +320,9 @@ describe("assertPublicJwk — RSA modulus length policy (boundary)", () => {
 	}
 
 	it("rejects RSA jwk whose modulus exceeds 4096 bits (>512 bytes)", () => {
-		expect(() => assertPublicJwk(rsaJwkWithModulusBytes(513))).toThrow(/must not exceed 4096 bits/);
+		expect(() => assertPublicJwk(rsaJwkWithModulusBytes(513))).toThrow(
+			/must not exceed 4096 bits/,
+		);
 	});
 
 	it("rejects RSA jwk whose modulus is below 2048 bits (<256 bytes)", () => {
@@ -340,11 +345,13 @@ describe("assertPublicJwk — RSA modulus length policy (boundary)", () => {
 
 describe("assertPublicJwk — prototype-pollution resilience (boundary)", () => {
 	it("does not throw on valid jwk when Object.prototype carries a private field", () => {
-		// biome-ignore lint/suspicious/noExplicitAny: intentional prototype pollution for test
+		// oxlint-disable-next-line typescript/no-explicit-any -- intentional prototype pollution for test
 		const proto = Object.prototype as any;
 		try {
 			proto.d = "x";
-			expect(() => assertPublicJwk({ kty: "EC", crv: "P-256", x: "abc", y: "def" })).not.toThrow();
+			expect(() =>
+				assertPublicJwk({ kty: "EC", crv: "P-256", x: "abc", y: "def" }),
+			).not.toThrow();
 		} finally {
 			// Must remove the polluted property entirely; setting it to undefined
 			// would leave an own property on Object.prototype and break later tests.
@@ -416,9 +423,12 @@ describe("jwkThumbprint — RFC 7638 §3.1 published vector (boundary T-1e)", ()
 });
 
 describe("jwk — gaps found by mutation testing", () => {
-	it.each([null, "jwk", 1])("K-obj: assertPublicJwk(%j) says the jwk must be an object", (jwk) => {
-		expect(() => assertPublicJwk(jwk)).toThrow("jwk must be an object");
-	});
+	it.each([null, "jwk", 1])(
+		"K-obj: assertPublicJwk(%j) says the jwk must be an object",
+		(jwk) => {
+			expect(() => assertPublicJwk(jwk)).toThrow("jwk must be an object");
+		},
+	);
 
 	it("K-rsa-bits: modulus errors give the size in bits", () => {
 		const n = (bytes: number) => base64urlEncode(new Uint8Array(bytes).fill(1));

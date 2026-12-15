@@ -8,18 +8,8 @@ export {
 } from "./errors.js";
 export type { AccessTokenClaimsWithCnf } from "./jkt-binding.js";
 export { assertJktBinding, verifyJktBinding } from "./jkt-binding.js";
-export type {
-	EcPublicJwk,
-	JwsAlgorithm,
-	OkpPublicJwk,
-	PublicJwk,
-	RsaPublicJwk,
-} from "./jwk.js";
-export {
-	assertPublicJwk,
-	jwkThumbprint,
-	SUPPORTED_ALGORITHMS,
-} from "./jwk.js";
+export type { EcPublicJwk, JwsAlgorithm, OkpPublicJwk, PublicJwk, RsaPublicJwk } from "./jwk.js";
+export { assertPublicJwk, jwkThumbprint, SUPPORTED_ALGORITHMS } from "./jwk.js";
 export { dpop } from "./middleware.js";
 export type {
 	D1DatabaseLike,

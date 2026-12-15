@@ -127,7 +127,11 @@ export async function signProof(opts: SignProofOptions): Promise<string> {
 	const headerB64 = base64urlEncode(JSON.stringify(headerObj));
 	const payloadB64 = base64urlEncode(JSON.stringify(opts.payload));
 	const signingInput = ENCODER.encode(`${headerB64}.${payloadB64}`);
-	const sig = await crypto.subtle.sign(signParams(opts.alg), opts.keyPair.privateKey, signingInput);
+	const sig = await crypto.subtle.sign(
+		signParams(opts.alg),
+		opts.keyPair.privateKey,
+		signingInput,
+	);
 	return `${headerB64}.${payloadB64}.${base64urlEncode(new Uint8Array(sig))}`;
 }
 

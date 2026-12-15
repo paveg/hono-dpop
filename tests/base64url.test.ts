@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { base64urlDecode, base64urlDecodeToString, base64urlEncode } from "../src/base64url.js";
 
 describe("base64urlEncode", () => {

@@ -1,4 +1,5 @@
 import { test } from "vitest";
+
 import { type JwsAlgorithm, jwkThumbprint } from "../src/jwk.js";
 import { exportPublicJwk, generateKeyPair } from "../tests/helpers.js";
 
