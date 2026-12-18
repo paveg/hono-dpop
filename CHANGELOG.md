@@ -1,5 +1,11 @@
 # hono-dpop
 
+## 0.4.1
+
+### Patch Changes
+
+- [#102](https://github.com/paveg/hono-dpop/pull/102) [`4425cd6`](https://github.com/paveg/hono-dpop/commit/4425cd6e0091cdfdcdcbd68eab65d32caa1e8749) Thanks [@paveg](https://github.com/paveg)! - Reject RSA proof keys whose public exponent `e` is longer than 4 bytes, and make `memoryNonceProvider` drop a nonce after two idle rotation periods instead of keeping it as the previous nonce.
+
 ## 0.4.0
 
 ### Minor Changes
