@@ -174,6 +174,25 @@ describe("memoryNonceProvider — gaps found by mutation testing", () => {
 		expect(await provider.issueNonce(fakeCtx)).not.toBe(first);
 	});
 
+	it("N-idle: after two idle periods the old nonce is not kept as previous", async () => {
+		let now = 0;
+		const provider = memoryNonceProvider({ rotateAfter: 1000, clock: () => now });
+		const first = await provider.issueNonce(fakeCtx);
+		now = 1999;
+		expect(await provider.isValid(first, fakeCtx)).toBe(true);
+		const second = await provider.issueNonce(fakeCtx);
+		now = 1999 + 2000;
+		expect(await provider.isValid(second, fakeCtx)).toBe(false);
+	});
+
+	it("N-idle-edge: just under two periods the old nonce is still previous", async () => {
+		let now = 0;
+		const provider = memoryNonceProvider({ rotateAfter: 1000, clock: () => now });
+		const first = await provider.issueNonce(fakeCtx);
+		now = 1999;
+		expect(await provider.isValid(first, fakeCtx)).toBe(true);
+	});
+
 	it("N-valid-rotates: isValid alone rotates, so a nonce two rotations old is refused", async () => {
 		let now = 0;
 		const provider = memoryNonceProvider({ rotateAfter: 1000, clock: () => now });

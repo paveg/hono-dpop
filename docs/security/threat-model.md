@@ -98,7 +98,7 @@ A client may declare `alg: "ES256"` in the JWS header but supply an `RSA` jwk, e
 
 `parseProof` additionally requires `typ === "dpop+jwt"` (RFC 9449 §4.2).
 
-RSA keys must be 2048 to 4096 bits. `assertPublicJwk` rejects an `n` with leading zero octets (RFC 7518 §6.3.1.1), so a short modulus cannot be padded past the 2048-bit floor; before 2026-12 such padding admitted 1024-bit keys and made RSA-PSS verification throw (a 500).
+RSA keys must be 2048 to 4096 bits. `assertPublicJwk` rejects an `n` with leading zero octets (RFC 7518 §6.3.1.1), so a short modulus cannot be padded past the 2048-bit floor; before 2026-12 such padding admitted 1024-bit keys and made RSA-PSS verification throw (a 500). The public exponent `e` must be 1 to 4 bytes, so a proof cannot carry a huge `e` that makes verification many times slower.
 
 ## 4. Forged jwk in the proof header
 
