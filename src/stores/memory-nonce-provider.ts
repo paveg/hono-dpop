@@ -31,7 +31,8 @@ export function memoryNonceProvider(options: MemoryNonceProviderOptions = {}): N
 	const rotateIfDue = (): void => {
 		const now = clock();
 		if (now - rotatedAt < rotateAfter) return;
-		previous = current;
+		// After two or more idle periods the current nonce is too old to stay acceptable.
+		previous = now - rotatedAt < 2 * rotateAfter ? current : undefined;
 		current = crypto.randomUUID();
 		rotatedAt = now;
 	};

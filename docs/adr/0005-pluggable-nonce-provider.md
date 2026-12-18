@@ -32,7 +32,7 @@ The middleware:
 - Memoizes `issueNonce` per request so the error-path mint and the success-path echo share one provider RPC.
 - Runs the nonce check **after** signature verification, so an unauthenticated attacker cannot flood the provider with mint requests.
 
-The reference in-memory provider (`src/stores/memory-nonce-provider.ts`) implements **previous-nonce grace**: after rotation, the previous value remains valid for a configurable grace window (default 60 s). Without this, a client whose request was in flight at the moment of rotation would always fail the next request and need an extra round-trip.
+The reference in-memory provider (`src/stores/memory-nonce-provider.ts`) implements **previous-nonce grace**: after rotation, the previous value remains valid for a configurable grace window (default 60 s). Without this, a client whose request was in flight at the moment of rotation would always fail the next request and need an extra round-trip. When two or more rotation periods pass with no request, the old nonce is dropped instead of becoming the previous one, so no nonce stays acceptable for longer than two periods.
 
 ## Consequences
 **Positive**

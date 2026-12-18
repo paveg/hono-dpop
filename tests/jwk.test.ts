@@ -440,6 +440,22 @@ describe("jwk — gaps found by mutation testing", () => {
 		);
 	});
 
+	it("K-rsa-e: the public exponent is 1 to 4 bytes of base64url", () => {
+		const n = base64urlEncode(new Uint8Array(256).fill(1));
+		const e = (bytes: number) => base64urlEncode(new Uint8Array(bytes).fill(1));
+		expect(() => assertPublicJwk({ kty: "RSA", n, e: e(4) })).not.toThrow();
+		expect(() => assertPublicJwk({ kty: "RSA", n, e: e(1) })).not.toThrow();
+		expect(() => assertPublicJwk({ kty: "RSA", n, e: e(5) })).toThrow(
+			"RSA jwk exponent must be 1 to 4 bytes; got 5",
+		);
+		expect(() => assertPublicJwk({ kty: "RSA", n, e: "" })).toThrow(
+			"RSA jwk exponent must be 1 to 4 bytes; got 0",
+		);
+		expect(() => assertPublicJwk({ kty: "RSA", n, e: "A*" })).toThrow(
+			"RSA jwk has malformed e (not valid base64url)",
+		);
+	});
+
 	it("K-okp: EdDSA with an EC jwk is refused", async () => {
 		const jwk = await exportPublicJwk((await generateKeyPair("ES256")).publicKey);
 		expect(() => assertAlgMatchesJwk("EdDSA", jwk)).toThrow(/requires OKP jwk/);

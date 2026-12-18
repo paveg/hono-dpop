@@ -107,6 +107,16 @@ export function assertPublicJwk(jwk: unknown): asserts jwk is PublicJwk {
 					`RSA jwk modulus must not exceed 4096 bits; got ${nBytes.length * 8} bits`,
 				);
 			}
+			let eBytes: Uint8Array;
+			try {
+				eBytes = base64urlDecode(j.e);
+			} catch {
+				throw new TypeError("RSA jwk has malformed e (not valid base64url)");
+			}
+			// A large exponent makes every verify slow; real keys use 65537 (3 bytes).
+			if (eBytes.length < 1 || eBytes.length > 4) {
+				throw new TypeError(`RSA jwk exponent must be 1 to 4 bytes; got ${eBytes.length}`);
+			}
 			return;
 		}
 		case "OKP":
