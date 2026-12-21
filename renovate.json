@@ -1,0 +1,38 @@
+{
+	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
+	"extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+	"timezone": "Asia/Tokyo",
+	"schedule": ["* * * * 1"],
+	"minimumReleaseAge": "7 days",
+	"labels": ["dependencies"],
+	"vulnerabilityAlerts": { "enabled": false },
+	"packageRules": [
+		{
+			"matchDepTypes": ["devDependencies", "packageManager"],
+			"matchUpdateTypes": ["minor", "patch"],
+			"groupName": "dev dependencies",
+			"automerge": true
+		},
+		{
+			"description": "Consumer-facing ranges and pnpm.overrides security floors are edited by hand",
+			"matchDepTypes": ["peerDependencies", "engines", "pnpm.overrides"],
+			"enabled": false
+		},
+		{
+			"description": "hono majors are coordinated with users",
+			"matchPackageNames": ["hono"],
+			"matchUpdateTypes": ["major"],
+			"enabled": false
+		},
+		{
+			"matchManagers": ["github-actions"],
+			"groupName": "github-actions",
+			"addLabels": ["ci"]
+		},
+		{
+			"matchManagers": ["github-actions"],
+			"matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+			"automerge": true
+		}
+	]
+}
