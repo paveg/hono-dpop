@@ -204,7 +204,9 @@ export function dpop(options: DPoPOptions) {
 		// Echo the current nonce on success so clients learn it without an extra
 		// challenge round-trip (RFC 9449 §8 recommendation).
 		if (issueNonce) {
-			c.res.headers.set(DPOP_NONCE_HEADER, await issueNonce());
+			// c.header() copies the response first: the headers of one that came from fetch() or
+			// Response.redirect() are immutable, and set() on them throws.
+			c.header(DPOP_NONCE_HEADER, await issueNonce());
 		}
 	});
 }

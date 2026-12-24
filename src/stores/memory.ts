@@ -28,12 +28,23 @@ export function memoryNonceStore(options: MemoryNonceStoreOptions = {}): MemoryN
 	const map = new Map<string, number>();
 	let lastSweep = Number.NEGATIVE_INFINITY;
 
-	const sweepIfDue = (now: number): void => {
-		if (now - lastSweep < sweepInterval) return;
-		lastSweep = now;
+	// No entry expires before this, so a sweep before then has nothing to remove. Without it, a
+	// full store would walk every entry on every request.
+	let earliestExpiry = Number.POSITIVE_INFINITY;
+
+	const sweep = (now: number): number => {
+		if (now < earliestExpiry) return 0;
+		earliestExpiry = Number.POSITIVE_INFINITY;
+		let count = 0;
 		for (const [jti, exp] of map) {
-			if (exp <= now) map.delete(jti);
+			if (exp <= now) {
+				map.delete(jti);
+				count++;
+			} else if (exp < earliestExpiry) {
+				earliestExpiry = exp;
+			}
 		}
+		return count;
 	};
 
 	return {
@@ -43,7 +54,10 @@ export function memoryNonceStore(options: MemoryNonceStoreOptions = {}): MemoryN
 
 		async check(jti, expiresAt) {
 			const now = Date.now();
-			sweepIfDue(now);
+			if (now - lastSweep >= sweepInterval) {
+				lastSweep = now;
+				sweep(now);
+			}
 
 			const existingExp = map.get(jti);
 			if (existingExp !== undefined && existingExp > now) {
@@ -52,25 +66,16 @@ export function memoryNonceStore(options: MemoryNonceStoreOptions = {}): MemoryN
 			if (map.size >= maxSize) {
 				// Full: drop what has expired, and if every entry is still live, refuse the
 				// new jti. Evicting a live one would let its proof be replayed.
-				lastSweep = Number.NEGATIVE_INFINITY;
-				sweepIfDue(now);
+				sweep(now);
 				if (map.size >= maxSize) return false;
 			}
 			map.set(jti, expiresAt);
+			if (expiresAt < earliestExpiry) earliestExpiry = expiresAt;
 			return true;
 		},
 
 		async purge() {
-			const now = Date.now();
-			let count = 0;
-			for (const [jti, exp] of map) {
-				if (exp <= now) {
-					map.delete(jti);
-					count++;
-				}
-			}
-			lastSweep = now;
-			return count;
+			return sweep(Date.now());
 		},
 	};
 }
