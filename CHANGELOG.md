@@ -1,5 +1,15 @@
 # hono-dpop
 
+## 0.4.3
+
+### Patch Changes
+
+- [#110](https://github.com/paveg/hono-dpop/pull/110) [`1cba2bd`](https://github.com/paveg/hono-dpop/commit/1cba2bdd205ded9975719fdf5f4d667851a1ffe0) Thanks [@paveg](https://github.com/paveg)! - No breaking changes.
+  
+  - With `nonceProvider` set, a handler that returned a `fetch()` response or `Response.redirect()` got a 500, because the `DPoP-Nonce` header was written to immutable headers. The response now goes out with the header.
+  - A full `memoryNonceStore` no longer walks every entry on each request: it waits until an entry can have expired.
+  - Decoding the proof is faster, most of all for RSA keys.
+
 ## 0.4.2
 
 ### Patch Changes
