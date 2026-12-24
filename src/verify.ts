@@ -137,7 +137,9 @@ export function verifyProofClaims(parsed: ParsedProof, opts: ClaimVerifyOptions)
 		throw new DPoPProofError(DPoPErrors.invalidProof("htu does not match request URL"));
 	}
 	const delta = opts.now - parsed.payload.iat;
-	const tooOld = delta > opts.iatTolerance;
+	// Not `delta > iatTolerance`: that is false for the NaN of a broken `clock`, and the proof
+	// would count as fresh.
+	const tooOld = !(delta <= opts.iatTolerance);
 	const tooNew = !opts.allowFutureIat && delta < -opts.iatTolerance;
 	if (tooOld || tooNew) {
 		throw new DPoPProofError(

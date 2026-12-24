@@ -1,3 +1,4 @@
+import { assertNonNegativeNumber } from "../options.js";
 import type { DPoPNonceStore } from "./types.js";
 
 const DEFAULT_KEY_PREFIX = "dpop:jti:";
@@ -72,6 +73,7 @@ export function redisStore(options: RedisStoreOptions): DPoPNonceStore;
 export function redisStore(options: RedisStoreClientOptions): DPoPNonceStore;
 export function redisStore(options: RedisStoreClientOptions): DPoPNonceStore {
 	const { client, ttl, keyPrefix = DEFAULT_KEY_PREFIX } = options;
+	if (ttl !== undefined) assertNonNegativeNumber("ttl", ttl);
 	const set = setIfAbsent(client);
 
 	return {

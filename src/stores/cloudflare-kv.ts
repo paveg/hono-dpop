@@ -1,3 +1,4 @@
+import { assertNonNegativeNumber } from "../options.js";
 import type { DPoPNonceStore } from "./types.js";
 
 const DEFAULT_KEY_PREFIX = "dpop:jti:";
@@ -37,6 +38,7 @@ export interface KVStoreOptions {
  */
 export function kvStore(options: KVStoreOptions): DPoPNonceStore {
 	const { namespace: kv, keyPrefix = DEFAULT_KEY_PREFIX, raceWindowMs = 0 } = options;
+	assertNonNegativeNumber("raceWindowMs", raceWindowMs);
 
 	return {
 		async check(jti, expiresAt) {

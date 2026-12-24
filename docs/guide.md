@@ -196,7 +196,8 @@ dpop({
 	// Allowed algorithms (default: all supported). Unsupported names throw at startup.
 	algorithms: ["ES256", "ES384", "EdDSA"],
 
-	// Seconds iat may differ from the server clock (default: 60).
+	// Seconds iat may differ from the server clock (default: 60). Like every number option,
+	// it throws at startup when it is NaN, negative or not a number.
 	iatTolerance: 60,
 
 	// Milliseconds a jti is kept after iat (default: 5 minutes); never less than iatTolerance.

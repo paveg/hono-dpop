@@ -88,6 +88,7 @@ app.get("/api/me", async (c) => {
 
 - **Behind a proxy, set `getRequestUrl`.** `htu` must equal the URL the client used, not the internal one.
 - **The memory store fails closed.** At `maxSize` live entries it refuses new proofs instead of forgetting one (which would allow a replay). A flood of self-signed proofs can therefore get legitimate requests refused; use Redis, D1 or Durable Objects in production.
+- **Number options throw at creation** when they are `NaN`, negative or not a number (a numeric string from an environment variable included): convert with `Number()` and give a default.
 - **RSA keys are 2048 to 4096 bits**, and `n` must not carry leading zero octets.
 - **`memoryNonceProvider` is per process.** With several instances, implement `NonceProvider` on a shared store.
 - **Throwing `DPoPProofError` (e.g. from `assertJktBinding`) in a route gives the same 401** through Hono's default error handler.

@@ -55,7 +55,7 @@ Every one of these returns 401 with `WWW-Authenticate: DPoP error="..."`. See AD
 
 A `DPoP` header is a bearer credential for the duration of one request. A network observer or a malicious downstream service that captures it should not be able to repeat the request.
 
-**Defense.** The proof carries a `jti`. The middleware computes `expiresAt = max(iat * 1000 + jtiTtl, (iat + iatTolerance + 1) * 1000)` (freshness compares whole seconds, so the proof is acceptable through second `iat + iatTolerance`), so a `jti` is never forgotten while its proof is still acceptable. The time left on `clock` is passed to the store as `Date.now() + (expiresAt - clock())`, so a skewed `clock` neither stores an already-past expiry nor makes Redis refuse every proof. It then and calls `nonceStore.check(jti, expiresAt)`. The store contract (`src/stores/types.ts`) is **atomic test-and-set**: exactly one concurrent caller may observe `true` for a given `jti`.
+**Defense.** The proof carries a `jti`. The middleware computes `expiresAt = max(iat * 1000 + jtiTtl, (iat + iatTolerance + 1) * 1000)` (freshness compares whole seconds, so the proof is acceptable through second `iat + iatTolerance`), so a `jti` is never forgotten while its proof is still acceptable. The store gets it on the wall clock, as `expiresAt + (Date.now() - clock())` with `clock` read once per request, so a skewed `clock` neither stores an already-past expiry nor makes Redis refuse every proof. It then and calls `nonceStore.check(jti, expiresAt)`. The store contract (`src/stores/types.ts`) is **atomic test-and-set**: exactly one concurrent caller may observe `true` for a given `jti`.
 
 **Enforcement.** `src/middleware.ts` runs the store check after — and only after — signature, claims, and (if applicable) `ath` verification have all passed. The relevant ordering, taken from the source:
 
@@ -134,7 +134,9 @@ Without an `iat` window, an attacker who captures a proof has unbounded time to 
 
 **Defense.** Reject proofs whose `iat` is too old (or too far in the future).
 
-**Enforcement.** `iatTolerance` defaults to 60 seconds and is configurable. `verifyProofClaims` computes `now = Math.floor(Date.now() / 1000)` and rejects if `Math.abs(now - iat) > iatTolerance`.
+**Enforcement.** `iatTolerance` defaults to 60 seconds and is configurable. `verifyProofClaims` takes `now` from `clock` (default `Date.now`) in whole seconds and accepts only if `now - iat <= iatTolerance`, and `iat - now <= iatTolerance` unless `allowFutureIat: true`.
+
+Every comparison with `NaN` is false, so a `NaN` setting (`Number()` of an unset environment variable) would turn this check and the `jti` expiry off without an error. `dpop()` and the stores therefore throw at creation when a number option is not a non-negative number, and a `clock` that returns `NaN` makes every proof stale (401).
 
 **Caller's job.** Tune for clock skew. Mobile clients with bad NTP can drift several seconds; serverless cold starts can shift wall-clock time. A 60 s window is the spec's typical recommendation. Setting it tighter improves security marginally (the `jti` cache still bounds replay window), so the main reason to widen it is operability.
 
@@ -204,6 +206,7 @@ These are honest gaps, not threat-model dismissals. Each is something a determin
 ### Previously listed, now resolved
 
 - ~~`jtiTtl` and `iatTolerance` are independent~~ — the replay cache now keeps a `jti` for at least `iatTolerance` after `iat`, whatever `jtiTtl` says.
+- ~~A `NaN` number option turns its check off~~ — `dpop()` and the stores throw at creation, and a `NaN` from `clock` is a 401. See threat #7.
 - ~~No server-issued nonce challenge~~ — implemented via `nonceProvider`. See threat #12, RFC 9449 §8.
 - ~~No built-in proof-size cap~~ — implemented via `maxProofSize` and `maxAccessTokenSize`. See threat #10.
 - ~~No automatic `cnf.jkt` comparison helper~~ — `assertJktBinding` and `verifyJktBinding` ship in `src/jkt-binding.ts`.

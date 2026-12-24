@@ -1,3 +1,4 @@
+import { assertNonNegativeNumber } from "../options.js";
 import type { NonceProvider } from "./types.js";
 
 export interface MemoryNonceProviderOptions {
@@ -23,6 +24,7 @@ export function memoryNonceProvider(options: MemoryNonceProviderOptions = {}): N
 	const rotateAfter = options.rotateAfter ?? DEFAULT_ROTATE_AFTER;
 	const retainPrevious = options.retainPrevious ?? true;
 	const clock = options.clock ?? Date.now;
+	assertNonNegativeNumber("rotateAfter", rotateAfter);
 
 	let current = crypto.randomUUID();
 	let previous: string | undefined;
