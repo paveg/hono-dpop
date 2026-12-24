@@ -73,6 +73,7 @@ ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA. `none`, `H
 
 ## Conventions
 
+- [docs/principles.md](docs/principles.md): read before adding an option, an export or a dependency, or answering a feature request
 - Package manager: pnpm (not npm)
 - Linter: oxlint (`.oxlintrc.json`); formatter: oxfmt (`.oxfmtrc.json`: tabs, double quotes, semicolons, line width 100, sorted imports; Markdown and YAML are not formatted)
 - Pre-commit hook: lefthook runs oxlint and `oxfmt --check` on staged files
