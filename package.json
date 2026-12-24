@@ -1,6 +1,6 @@
 {
 	"name": "hono-dpop",
-	"version": "0.4.2",
+	"version": "0.4.3",
 	"description": "DPoP (RFC 9449) proof-of-possession middleware for Hono.",
 	"type": "module",
 	"main": "./dist/index.cjs",
