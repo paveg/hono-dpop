@@ -8,6 +8,7 @@ import {
 	jwkThumbprint,
 	SUPPORTED_ALGORITHMS,
 } from "./jwk.js";
+import { assertNonNegativeNumber } from "./options.js";
 import type { DPoPEnv, DPoPOptions, DPoPVerifiedProof } from "./types.js";
 import {
 	computeAth,
@@ -61,6 +62,11 @@ export function dpop(options: DPoPOptions) {
 		}
 	}
 
+	assertNonNegativeNumber("iatTolerance", iatTolerance);
+	assertNonNegativeNumber("jtiTtl", jtiTtl);
+	assertNonNegativeNumber("maxProofSize", maxProofSize);
+	assertNonNegativeNumber("maxAccessTokenSize", maxAccessTokenSize);
+
 	const allowed = new Set<JwsAlgorithm>(algorithms);
 	const algsHint = algorithms.join(" ");
 
@@ -102,14 +108,19 @@ export function dpop(options: DPoPOptions) {
 		}
 
 		let parsed: ParsedProof;
+		let wallClockLead: number;
 		try {
 			parsed = parseProof(proofHeader, allowed);
 
 			const requestUrl = getRequestUrl ? await getRequestUrl(c) : c.req.url;
+			// Read once per request: this is the time the freshness check accepts, so it cannot be
+			// a NaN later, when the jti expiry is computed from it.
+			const nowMs = clock();
+			wallClockLead = Date.now() - nowMs;
 			verifyProofClaims(parsed, {
 				htm: c.req.method,
 				htu: requestUrl,
-				now: Math.floor(clock() / 1000),
+				now: Math.floor(nowMs / 1000),
 				iatTolerance,
 				htuComparison,
 				allowFutureIat,
@@ -170,10 +181,7 @@ export function dpop(options: DPoPOptions) {
 		);
 		// Stores measure expiry on the wall clock; carry over the remaining time as seen
 		// by `clock`, so a skewed clock neither forgets a jti early nor stores a past one.
-		const fresh = await nonceStore.check(
-			parsed.payload.jti,
-			Date.now() + (expiresAt - clock()),
-		);
+		const fresh = await nonceStore.check(parsed.payload.jti, expiresAt + wallClockLead);
 		if (!fresh) {
 			return errorResponse(DPoPErrors.jtiReplay());
 		}

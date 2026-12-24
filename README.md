@@ -143,6 +143,9 @@ Each store's options, purging and writing your own store: [guide](docs/guide.md#
 | `allowFutureIat` | `false` | Accept an `iat` ahead of the server clock |
 | `clock` | `Date.now` | Milliseconds clock, for tests or clock-skew compensation |
 
+A number option, here or on a store, that is `NaN`, negative or not a number throws when it is
+created, so `Number()` of a missing environment variable fails at startup.
+
 Every option with an example: [guide](docs/guide.md#options-in-detail).
 
 ## Error responses

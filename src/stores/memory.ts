@@ -1,3 +1,4 @@
+import { assertNonNegativeNumber } from "../options.js";
 import type { DPoPNonceStore } from "./types.js";
 
 export interface MemoryNonceStoreOptions {
@@ -22,6 +23,8 @@ const DEFAULT_MAX_SIZE = 100_000;
 export function memoryNonceStore(options: MemoryNonceStoreOptions = {}): MemoryNonceStore {
 	const maxSize = options.maxSize ?? DEFAULT_MAX_SIZE;
 	const sweepInterval = options.sweepInterval ?? DEFAULT_SWEEP_INTERVAL;
+	assertNonNegativeNumber("maxSize", maxSize);
+	assertNonNegativeNumber("sweepInterval", sweepInterval);
 	const map = new Map<string, number>();
 	let lastSweep = Number.NEGATIVE_INFINITY;
 

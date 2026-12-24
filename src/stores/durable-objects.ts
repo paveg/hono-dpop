@@ -1,3 +1,4 @@
+import { assertNonNegativeNumber } from "../options.js";
 import type { DPoPNonceStore } from "./types.js";
 
 const DEFAULT_KEY_PREFIX = "dpop:jti:";
@@ -38,6 +39,7 @@ export interface DurableObjectStoreOptions {
  */
 export function durableObjectStore(options: DurableObjectStoreOptions): DPoPNonceStore {
 	const { storage, keyPrefix = DEFAULT_KEY_PREFIX, defaultTtl = DEFAULT_TTL_MS } = options;
+	assertNonNegativeNumber("defaultTtl", defaultTtl);
 
 	return {
 		async check(jti, expiresAt) {
