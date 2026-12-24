@@ -48,6 +48,34 @@ describe("memoryNonceStore", () => {
 		vi.useRealTimers();
 	});
 
+	it("at maxSize, does not walk the entries again until one can have expired", async () => {
+		const store = memoryNonceStore({ maxSize: 3, sweepInterval: Number.POSITIVE_INFINITY });
+		const start = Date.now();
+		await store.check("a", start + 2000);
+		await store.check("b", start + 1000);
+		await store.check("c", start + 3000);
+		const walk = vi.spyOn(Map.prototype, Symbol.iterator);
+		try {
+			expect(await store.check("d", start + 9000)).toBe(false);
+			vi.advanceTimersByTime(999);
+			expect(await store.check("d", start + 9000)).toBe(false);
+			expect(walk).not.toHaveBeenCalled();
+
+			vi.advanceTimersByTime(1);
+			expect(await store.check("d", start + 9000)).toBe(true);
+			expect(walk).toHaveBeenCalledTimes(1);
+
+			// "a" is now the earliest, found by that walk
+			vi.advanceTimersByTime(999);
+			expect(await store.check("e", start + 9000)).toBe(false);
+			expect(walk).toHaveBeenCalledTimes(1);
+			vi.advanceTimersByTime(1);
+			expect(await store.check("e", start + 9000)).toBe(true);
+		} finally {
+			walk.mockRestore();
+		}
+	});
+
 	it("at maxSize, an expired jti can be reused without a sweep", async () => {
 		vi.useFakeTimers();
 		const store = memoryNonceStore({ maxSize: 1, sweepInterval: Number.POSITIVE_INFINITY });

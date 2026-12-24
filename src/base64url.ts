@@ -17,7 +17,12 @@ export function base64urlDecode(input: string): Uint8Array<ArrayBuffer> {
 	}
 	// atob is forgiving-base64: it takes unpadded input and throws on a length of 4n + 1.
 	const binary = atob(input.replace(/-/g, "+").replace(/_/g, "/"));
-	return Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+	// An index loop, not Uint8Array.from(binary, fn): that walks the string iterator, ~10x slower.
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) {
+		bytes[i] = binary.charCodeAt(i);
+	}
+	return bytes;
 }
 
 export function base64urlDecodeToString(input: string): string {

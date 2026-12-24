@@ -390,6 +390,22 @@ describe("dpop middleware", () => {
 			expect(res.status).toBe(200);
 			expect(res.headers.get("DPoP-Nonce")).toBe("server-nonce-3");
 		});
+
+		it("echoes the nonce on a response whose headers are immutable", async () => {
+			const app = new Hono();
+			app.use(
+				dpop({
+					nonceStore: memoryNonceStore(),
+					nonceProvider: constantProvider("server-nonce-4"),
+				}),
+			);
+			app.get("/api/me", () => Response.redirect("https://localhost/login", 302));
+			const { jwt } = await makeProof({ nonce: "server-nonce-4" });
+			const res = await app.request("https://localhost/api/me", { headers: { DPoP: jwt } });
+			expect(res.status).toBe(302);
+			expect(res.headers.get("Location")).toBe("https://localhost/login");
+			expect(res.headers.get("DPoP-Nonce")).toBe("server-nonce-4");
+		});
 	});
 
 	describe("Authorization scheme case-insensitivity (RFC 7235)", () => {
