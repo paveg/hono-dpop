@@ -1,8 +1,6 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-	"timezone": "Asia/Tokyo",
-	"schedule": ["* * * * 1"],
 	"minimumReleaseAge": "7 days",
 	"labels": ["dependencies"],
 	"vulnerabilityAlerts": { "enabled": false },
