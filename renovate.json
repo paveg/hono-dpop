@@ -6,9 +6,10 @@
 	"vulnerabilityAlerts": { "enabled": false },
 	"packageRules": [
 		{
+			"description": "One automerge PR per run: main requires up-to-date branches, so a second one would wait for a rebase",
 			"matchDepTypes": ["devDependencies", "packageManager"],
 			"matchUpdateTypes": ["minor", "patch"],
-			"groupName": "dev dependencies",
+			"groupName": "non-major updates",
 			"automerge": true
 		},
 		{
@@ -30,6 +31,7 @@
 		{
 			"matchManagers": ["github-actions"],
 			"matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+			"groupName": "non-major updates",
 			"automerge": true
 		}
 	]
