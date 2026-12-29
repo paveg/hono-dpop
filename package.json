@@ -134,18 +134,18 @@
 		"hono": ">=4.13.7"
 	},
 	"devDependencies": {
-		"@arethetypeswrong/cli": "0.18.5",
+		"@arethetypeswrong/cli": "0.18.6",
 		"@changesets/changelog-github": "1.0.1",
 		"@changesets/cli": "^3.0.3",
-		"@mizchi/mutator": "0.5.7",
+		"@mizchi/mutator": "0.5.10",
 		"@upstash/redis": "1.41.1",
 		"@vitest/coverage-v8": "^5.1.2",
 		"hono": "^4.13.7",
 		"ioredis": "5.11.1",
-		"knip": "6.44.1",
-		"lefthook": "2.2.1",
-		"oxfmt": "0.82.0",
-		"oxlint": "1.97.0",
+		"knip": "6.57.0",
+		"lefthook": "2.3.3",
+		"oxfmt": "0.84.0",
+		"oxlint": "1.99.0",
 		"redis": "6.4.0",
 		"tsup": "^9.0.0",
 		"typescript": "^6.0.3",
@@ -158,7 +158,7 @@
 	"engines": {
 		"node": ">=22"
 	},
-	"packageManager": "pnpm@10.33.2",
+	"packageManager": "pnpm@10.34.10",
 	"pnpm": {
 		"onlyBuiltDependencies": [
 			"esbuild",
