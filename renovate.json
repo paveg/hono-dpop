@@ -6,11 +6,12 @@
 	"vulnerabilityAlerts": { "enabled": false },
 	"packageRules": [
 		{
-			"description": "One automerge PR per run: main requires up-to-date branches, so a second one would wait for a rebase",
+			"description": "One automerge PR per run, opened before majors: main requires up-to-date branches, so a second one would wait for a rebase",
 			"matchDepTypes": ["devDependencies", "packageManager"],
 			"matchUpdateTypes": ["minor", "patch"],
 			"groupName": "non-major updates",
-			"automerge": true
+			"automerge": true,
+			"prPriority": 1
 		},
 		{
 			"description": "Consumer-facing ranges and pnpm.overrides security floors are edited by hand",
@@ -32,7 +33,8 @@
 			"matchManagers": ["github-actions"],
 			"matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
 			"groupName": "non-major updates",
-			"automerge": true
+			"automerge": true,
+			"prPriority": 1
 		}
 	]
 }
