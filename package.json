@@ -142,7 +142,7 @@
 		"@vitest/coverage-v8": "^5.1.2",
 		"hono": "^4.13.7",
 		"ioredis": "5.11.1",
-		"knip": "6.57.0",
+		"knip": "6.58.0",
 		"lefthook": "2.3.3",
 		"oxfmt": "0.84.0",
 		"oxlint": "1.99.0",
