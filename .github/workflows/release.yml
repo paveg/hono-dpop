@@ -37,7 +37,7 @@ jobs:
         with:
           # Node 24 ships with npm 11.x (required for OIDC Trusted Publishing).
           # Node 22 ships with npm 10.x and self-upgrading via 'npm install -g npm@latest' is unreliable in CI.
-          node-version: 24
+          node-version: 26
           registry-url: "https://registry.npmjs.org"
       - name: Enable corepack
         run: corepack enable
