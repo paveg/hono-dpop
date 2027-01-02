@@ -148,7 +148,7 @@
 		"oxlint": "1.99.0",
 		"redis": "6.4.0",
 		"tsup": "^9.0.0",
-		"typescript": "^6.0.3",
+		"typescript": "^7.0.0",
 		"vitest": "^5.1.2"
 	},
 	"publishConfig": {
