@@ -14,8 +14,8 @@
 			"prPriority": 1
 		},
 		{
-			"description": "Consumer-facing ranges and pnpm.overrides security floors are edited by hand",
-			"matchDepTypes": ["peerDependencies", "engines", "pnpm.overrides"],
+			"description": "Consumer-facing ranges and pnpm-workspace.yaml overrides (security floors) are edited by hand",
+			"matchDepTypes": ["peerDependencies", "engines", "pnpm-workspace.overrides"],
 			"enabled": false
 		},
 		{
